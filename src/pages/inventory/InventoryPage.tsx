@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Download, FileSpreadsheet, Plus, RefreshCw, Search } from 'lucide-react'
+import {
+  BoldButton,
+  BoldCard,
+  BoldChip,
+  BoldDialog,
+  BoldInput,
+  BoldTable,
+  StatusBadge,
+  useToast,
+  type TableColumn,
+} from '../../components'
+import { ProductAvatar } from '../../components/ProductAvatar'
+import { useDebounce } from '../../hooks/useDebounce'
+import { inventoryService } from '../../services'
+import type { InventoryProduct } from '../../types/inventory'
+import { normalizeApiError } from '../../utils/apiError'
+import { formatINR } from '../../utils/formatters'
+
+const FILTER_OPTIONS = [
+  { label: 'All Products', value: '0' },
+  { label: 'Low Stock', value: '1' },
+  { label: 'Slow Moving', value: '2' },
+]
+
+function extractUnits(p: InventoryProduct): number {
+  return p.raw_units ?? (Number(p.units) || 0)
+}
+
+function extractPrice(p: InventoryProduct): number {
+  if (typeof p.raw_price === 'number') return p.raw_price
+  return Number(String(p.price ?? 0).replace(/[₹,]/g, '').trim()) || 0
+}
+
+export function InventoryPage() {
+  const navigate = useNavigate()
+  const { showToast } = useToast()
+
+  const [products, setProducts] = useState<InventoryProduct[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 350)
+  const [filter, setFilter] = useState('0')
+  const [page, setPage] = useState(1)
+  const limit = 20
+
+  const [exportDialogOpen, setExportDialogOpen] = useState(false)
+  const [exportFileName, setExportFileName] = useState(
+    `stocksense_products_${new Date().toISOString().slice(0, 10)}.csv`
+  )
+  const [exporting, setExporting] = useState(false)
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true)
+    setErrorMessage(null)
+    try {
+      const res = await inventoryService.getProducts({
+        search: debouncedSearch.trim() || undefined,
+        filter: filter === '0' ? undefined : filter,
+        page,
+        limit,
+      })
+      const data = res.data as { products?: InventoryProduct[]; total_count?: number; total_products?: number } | undefined
+      setProducts(data?.products ?? [])
+      setTotalCount(data?.total_count ?? data?.total_products ?? 0)
+    } catch (err) {
+      setErrorMessage(normalizeApiError(err, 'Failed to load inventory.').message)
+    } finally {
+      setLoading(false)
+    }
+  }, [debouncedSearch, filter, page])
+
+  useEffect(() => {
+    loadProducts()
+  }, [loadProducts])
+
+  const handleExportCsv = async () => {
+    setExporting(true)
+    try {
+      const blob = await inventoryService.exportProductsCsv()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      const cleanName = exportFileName.trim() || 'stocksense_products.csv'
+      a.download = cleanName.endsWith('.csv') ? cleanName : `${cleanName}.csv`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      setExportDialogOpen(false)
+      showToast({ type: 'success', title: 'CSV exported', message: a.download })
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Export failed',
+        message: normalizeApiError(err, 'Could not export products.').message,
+      })
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const columns: TableColumn<InventoryProduct>[] = [
+    {
+      key: 'name',
+      header: 'Product',
+      render: (p) => (
+        <div className="flex items-center gap-3">
+          <ProductAvatar name={p.name} category={p.category} iconKey={p.icon_key} size="sm" />
+          <div className="min-w-0">
+            <div className="truncate font-bold">{p.name}</div>
+            <div className="font-mono text-[11px] text-[var(--ss-muted)]">{p.sku}</div>
+          </div>
+        </div>
+      ),
+    },
+    { key: 'category', header: 'Category', render: (p) => p.category || 'General' },
+    {
+      key: 'price',
+      header: 'Selling Price',
+      align: 'right',
+      render: (p) => formatINR(extractPrice(p)),
+    },
+    {
+      key: 'units',
+      header: 'Stock',
+      align: 'right',
+      render: (p) => `${extractUnits(p)} units`,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      align: 'center',
+      render: (p) => {
+        const units = extractUnits(p)
+        const min = p.min_stock_threshold ?? 10
+        if (units <= 0) return <StatusBadge label="Out of stock" tone="out_of_stock" />
+        if (units <= min) return <StatusBadge label="Low stock" tone="low_stock" />
+        return <StatusBadge label="In stock" tone="in_stock" />
+      },
+    },
+  ]
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / limit))
+
+  return (
+    <div className="space-y-5">
+      <BoldCard className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Product Inventory</h2>
+          <p className="text-xs text-[var(--ss-muted)]">
+            {totalCount} product(s) matching current filter
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <BoldButton
+            size="sm"
+            variant="secondary"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={() => setExportDialogOpen(true)}
+          >
+            Export CSV
+          </BoldButton>
+          <BoldButton
+            size="sm"
+            variant="secondary"
+            leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+            onClick={() => navigate('/inventory/import')}
+          >
+            Import
+          </BoldButton>
+          <BoldButton
+            size="sm"
+            variant="primary"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => navigate('/inventory/add')}
+          >
+            Add product
+          </BoldButton>
+        </div>
+      </BoldCard>
+
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="w-full md:max-w-sm">
+          <BoldInput
+            placeholder="Search by name, SKU or barcode..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            leftIcon={<Search className="h-4 w-4" />}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {FILTER_OPTIONS.map((opt) => (
+            <BoldChip
+              key={opt.value}
+              label={opt.label}
+              selected={filter === opt.value}
+              onClick={() => {
+                setFilter(opt.value)
+                setPage(1)
+              }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {errorMessage ? (
+        <BoldCard className="space-y-3 text-center">
+          <p className="text-sm font-semibold text-[#E5484D]">{errorMessage}</p>
+          <BoldButton size="sm" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadProducts}>
+            Retry
+          </BoldButton>
+        </BoldCard>
+      ) : (
+        <BoldTable
+          columns={columns}
+          data={products}
+          keyExtractor={(p) => p.id}
+          loading={loading}
+          emptyMessage="No products found. Add a product or import a CSV/XLSX sheet."
+          onRowClick={(p) => navigate(`/inventory/${p.id}`)}
+        />
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-2">
+          <span className="text-xs font-semibold text-[var(--ss-muted)]">
+            Page {page} of {totalPages}
+          </span>
+          <div className="flex gap-2">
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </BoldButton>
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Next
+            </BoldButton>
+          </div>
+        </div>
+      )}
+
+      <BoldDialog
+        open={exportDialogOpen}
+        onClose={() => setExportDialogOpen(false)}
+        title="Export Inventory CSV"
+        description="Download all shop products as a UTF-8 CSV file."
+        footer={
+          <>
+            <BoldButton variant="secondary" size="sm" onClick={() => setExportDialogOpen(false)}>
+              Cancel
+            </BoldButton>
+            <BoldButton variant="primary" size="sm" loading={exporting} onClick={handleExportCsv}>
+              Download CSV
+            </BoldButton>
+          </>
+        }
+      >
+        <BoldInput
+          label="File Name"
+          value={exportFileName}
+          onChange={(e) => setExportFileName(e.target.value)}
+        />
+      </BoldDialog>
+    </div>
+  )
+}

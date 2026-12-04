@@ -1,0 +1,100 @@
+import { Printer } from 'lucide-react'
+import { BoldButton, BoldDialog } from './index'
+import { formatDateTime, formatINR } from '../utils/formatters'
+
+export interface ReceiptLineItem {
+  name?: string
+  product_name?: string
+  quantity: number
+  unit_price: number
+  line_total?: number
+}
+
+export interface ReceiptBillData {
+  bill_no: string
+  sale_date?: string
+  total_amount: number
+  bundle_discount?: number
+  items?: ReceiptLineItem[]
+}
+
+interface BillReceiptDialogProps {
+  bill: ReceiptBillData | null
+  shopName?: string
+  gstin?: string | null
+  onClose: () => void
+}
+
+export function BillReceiptDialog({ bill, shopName, gstin, onClose }: BillReceiptDialogProps) {
+  if (!bill) return null
+
+  const items = bill.items ?? []
+  const discount = Number(bill.bundle_discount ?? 0)
+
+  return (
+    <BoldDialog
+      open={Boolean(bill)}
+      onClose={onClose}
+      title="Sales Receipt"
+      description={shopName || 'StockSense Store'}
+      maxWidthClass="max-w-lg"
+      footer={
+        <>
+          <BoldButton
+            size="sm"
+            variant="secondary"
+            leftIcon={<Printer className="h-4 w-4" />}
+            onClick={() => window.print()}
+          >
+            Print / Save PDF
+          </BoldButton>
+          <BoldButton size="sm" onClick={onClose}>
+            Done
+          </BoldButton>
+        </>
+      }
+    >
+      <div className="space-y-3 rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] p-4 text-xs">
+        <div className="flex items-start justify-between border-b border-[var(--ss-border)]/20 pb-2">
+          <div>
+            <div className="text-sm font-bold">{shopName || 'StockSense Store'}</div>
+            {gstin && <div className="font-mono text-[11px] text-[var(--ss-muted)]">GSTIN: {gstin}</div>}
+          </div>
+          <div className="text-right">
+            <div className="font-mono font-bold">{bill.bill_no}</div>
+            <div className="text-[var(--ss-muted)]">{formatDateTime(bill.sale_date)}</div>
+          </div>
+        </div>
+
+        <div className="divide-y divide-[var(--ss-border)]/15">
+          {items.map((item, idx) => {
+            const lineTotal = item.line_total ?? item.quantity * item.unit_price
+            return (
+              <div key={idx} className="flex items-center justify-between py-1.5">
+                <div>
+                  <div className="font-bold">{item.name || item.product_name || 'Item'}</div>
+                  <div className="text-[11px] text-[var(--ss-muted)]">
+                    {item.quantity} × {formatINR(item.unit_price)}
+                  </div>
+                </div>
+                <div className="font-bold">{formatINR(lineTotal)}</div>
+              </div>
+            )
+          })}
+        </div>
+
+        {discount > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--ss-border)]/20 pt-2 font-bold text-[var(--ss-blue)]">
+            <span>Bundle discount</span>
+            <span>-{formatINR(discount)}</span>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between border-t-2 border-[var(--ss-border)] pt-2 text-sm font-bold">
+          <span>Net Total</span>
+          <span>{formatINR(bill.total_amount)}</span>
+        </div>
+      </div>
+    </BoldDialog>
+  )
+}

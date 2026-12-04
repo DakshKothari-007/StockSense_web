@@ -1,0 +1,203 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Download, RotateCcw, Save } from 'lucide-react'
+import { BoldButton, BoldCard, BoldChip, BoldInput, BoldSelect, SkeletonCard, useToast } from '../../components'
+import { inventoryService, settingsService } from '../../services'
+import { useTheme, type ThemeMode } from '../../store/ThemeContext'
+import { normalizeApiError } from '../../utils/apiError'
+
+export function SettingsPage() {
+  const { themeMode, setThemeMode } = useTheme()
+  const { showToast } = useToast()
+
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  const [lowStockAlerts, setLowStockAlerts] = useState(true)
+  const [aiRecommendations, setAiRecommendations] = useState(true)
+  const [dailySummary, setDailySummary] = useState(true)
+  const [weeklyDigest, setWeeklyDigest] = useState(false)
+
+  const [importMode, setImportMode] = useState<'ADD' | 'REPLACE'>('ADD')
+  const [leadDays, setLeadDays] = useState('2')
+  const [safetyDays, setSafetyDays] = useState('3')
+  const [coverDays, setCoverDays] = useState('7')
+  const [minHistoryDays, setMinHistoryDays] = useState('30')
+  const [slowMovingDays, setSlowMovingDays] = useState('60')
+
+  const loadSettings = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await settingsService.getSettings()
+      const d = res.data as {
+        appearance?: { theme_mode?: ThemeMode }
+        notifications?: {
+          low_stock_alerts?: boolean
+          ai_recommendations?: boolean
+          daily_sales_summary?: boolean
+          weekly_email_digest?: boolean
+        }
+        inventory?: {
+          import_mode?: 'ADD' | 'REPLACE'
+          lead_time_days?: number
+          safety_days?: number
+          cover_days?: number
+          min_history_days?: number
+          slow_moving_threshold_days?: number
+        }
+      }
+      if (d.appearance?.theme_mode) setThemeMode(d.appearance.theme_mode)
+      if (d.notifications) {
+        setLowStockAlerts(Boolean(d.notifications.low_stock_alerts))
+        setAiRecommendations(Boolean(d.notifications.ai_recommendations))
+        setDailySummary(Boolean(d.notifications.daily_sales_summary))
+        setWeeklyDigest(Boolean(d.notifications.weekly_email_digest))
+      }
+      if (d.inventory) {
+        setImportMode(d.inventory.import_mode || 'ADD')
+        setLeadDays(String(d.inventory.lead_time_days ?? 2))
+        setSafetyDays(String(d.inventory.safety_days ?? 3))
+        setCoverDays(String(d.inventory.cover_days ?? 7))
+        setMinHistoryDays(String(d.inventory.min_history_days ?? 30))
+        setSlowMovingDays(String(d.inventory.slow_moving_threshold_days ?? 60))
+      }
+    } catch (err) {
+      showToast({ type: 'error', title: 'Failed to load settings', message: normalizeApiError(err).message })
+    } finally {
+      setLoading(false)
+    }
+  }, [setThemeMode, showToast])
+
+  useEffect(() => {
+    loadSettings()
+  }, [loadSettings])
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      await settingsService.updateSettings({
+        theme_mode: themeMode,
+        low_stock_alerts: lowStockAlerts,
+        ai_recommendations: aiRecommendations,
+        daily_sales_summary: dailySummary,
+        weekly_email_digest: weeklyDigest,
+        import_mode: importMode,
+        lead_time_days: Number(leadDays),
+        safety_days: Number(safetyDays),
+        cover_days: Number(coverDays),
+        min_history_days: Number(minHistoryDays),
+        slow_moving_threshold_days: Number(slowMovingDays),
+      })
+      showToast({ type: 'success', title: 'Settings saved' })
+    } catch (err) {
+      showToast({ type: 'error', title: 'Save failed', message: normalizeApiError(err).message })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleReset = async () => {
+    setSaving(true)
+    try {
+      await settingsService.resetDefaults()
+      await loadSettings()
+      showToast({ type: 'info', title: 'Settings reset to defaults' })
+    } catch (err) {
+      showToast({ type: 'error', title: 'Reset failed', message: normalizeApiError(err).message })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleExportCsv = async () => {
+    try {
+      const blob = await inventoryService.exportProductsCsv()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `stocksense_products_${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      showToast({ type: 'error', title: 'Export failed', message: normalizeApiError(err).message })
+    }
+  }
+
+  if (loading) return <SkeletonCard />
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <BoldCard className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Settings</h2>
+          <p className="text-xs text-[var(--ss-muted)]">Appearance, notifications, and inventory thresholds.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <BoldButton size="sm" variant="secondary" leftIcon={<Download className="h-4 w-4" />} onClick={handleExportCsv}>
+            Export CSV
+          </BoldButton>
+          <BoldButton size="sm" variant="secondary" leftIcon={<RotateCcw className="h-4 w-4" />} onClick={handleReset}>
+            Reset
+          </BoldButton>
+          <BoldButton size="sm" loading={saving} leftIcon={<Save className="h-4 w-4" />} onClick={handleSave}>
+            Save
+          </BoldButton>
+        </div>
+      </BoldCard>
+
+      <BoldCard className="space-y-3">
+        <h3 className="text-base font-bold">Appearance</h3>
+        <div className="flex flex-wrap gap-2">
+          {(['LIGHT', 'DARK', 'SYSTEM'] as const).map((m) => (
+            <BoldChip key={m} label={m} selected={themeMode === m} onClick={() => setThemeMode(m)} />
+          ))}
+        </div>
+      </BoldCard>
+
+      <BoldCard className="space-y-3">
+        <h3 className="text-base font-bold">Notifications</h3>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {[
+            { label: 'Low Stock Alerts', val: lowStockAlerts, set: setLowStockAlerts },
+            { label: 'AI Recommendations', val: aiRecommendations, set: setAiRecommendations },
+            { label: 'Daily Sales Summary', val: dailySummary, set: setDailySummary },
+            { label: 'Weekly Email Digest', val: weeklyDigest, set: setWeeklyDigest },
+          ].map((item) => (
+            <label
+              key={item.label}
+              className="flex cursor-pointer items-center justify-between rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] px-3.5 py-2.5 text-sm font-semibold"
+            >
+              <span>{item.label}</span>
+              <input
+                type="checkbox"
+                checked={item.val}
+                onChange={(e) => item.set(e.target.checked)}
+                className="h-4 w-4 accent-[#2B49D8]"
+              />
+            </label>
+          ))}
+        </div>
+      </BoldCard>
+
+      <BoldCard className="space-y-4">
+        <h3 className="text-base font-bold">Inventory & Reorder Parameters</h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <BoldSelect
+            label="Bulk Import Mode"
+            value={importMode}
+            onChange={(e) => setImportMode(e.target.value as 'ADD' | 'REPLACE')}
+          >
+            <option value="ADD">ADD (Add to existing stock)</option>
+            <option value="REPLACE">REPLACE (Overwrite stock)</option>
+          </BoldSelect>
+          <BoldInput label="Lead Time (days)" type="number" min="0" max="60" value={leadDays} onChange={(e) => setLeadDays(e.target.value)} />
+          <BoldInput label="Safety Stock (days)" type="number" min="0" max="60" value={safetyDays} onChange={(e) => setSafetyDays(e.target.value)} />
+          <BoldInput label="Target Cover (days)" type="number" min="1" max="90" value={coverDays} onChange={(e) => setCoverDays(e.target.value)} />
+          <BoldInput label="Min History (days)" type="number" min="7" max="180" value={minHistoryDays} onChange={(e) => setMinHistoryDays(e.target.value)} />
+          <BoldInput label="Slow-Moving Threshold (days)" type="number" min="14" max="365" value={slowMovingDays} onChange={(e) => setSlowMovingDays(e.target.value)} />
+        </div>
+      </BoldCard>
+    </div>
+  )
+}

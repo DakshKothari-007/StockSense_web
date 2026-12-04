@@ -1,0 +1,320 @@
+import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Edit, KeyRound, LogOut, Settings, Sparkles, Store, Trash2, User } from 'lucide-react'
+import { BoldButton, BoldCard, BoldDialog, BoldInput, BoldSelect, StatusBadge, useToast } from '../../components'
+import { authService, settingsService } from '../../services'
+import { useAuth } from '../../store/AuthContext'
+import { normalizeApiError } from '../../utils/apiError'
+import { buildAvatarUrl } from '../../utils/avatarUrl'
+
+const STORE_TYPES = [
+  'Neighbourhood supermarket',
+  'Medium supermarket',
+  'Grocery / Kirana store',
+  'Other',
+]
+
+export function ProfilePage() {
+  const navigate = useNavigate()
+  const { user, refreshProfile, logout } = useAuth()
+  const { showToast } = useToast()
+
+  const avatarUrl = buildAvatarUrl(user?.avatar)
+
+  const [editShopOpen, setEditShopOpen] = useState(false)
+  const [editUserOpen, setEditUserOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  const [shopName, setShopName] = useState(user?.shop_name || '')
+  const [location, setLocation] = useState(user?.location || '')
+  const [storeType, setStoreType] = useState(user?.store_type || STORE_TYPES[0])
+  const [gstin, setGstin] = useState(user?.gstin || '')
+
+  const [fullName, setFullName] = useState(user?.full_name || '')
+  const [email, setEmail] = useState(user?.email || '')
+
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+
+  const handleSaveShop = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      await authService.updateShop({
+        shop_name: shopName.trim(),
+        location: location.trim(),
+        store_type: storeType,
+        gstin: gstin.trim() || null,
+      })
+      await refreshProfile()
+      setEditShopOpen(false)
+      showToast({ type: 'success', title: 'Shop details updated' })
+    } catch (err) {
+      showToast({ type: 'error', title: 'Update failed', message: normalizeApiError(err).message })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      await authService.updateProfile({
+        full_name: fullName.trim(),
+        new_email: email.trim().toLowerCase(),
+      })
+      await refreshProfile()
+      setEditUserOpen(false)
+      showToast({ type: 'success', title: 'Owner profile updated' })
+    } catch (err) {
+      showToast({ type: 'error', title: 'Update failed', message: normalizeApiError(err).message })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault()
+    if (newPassword.length < 8 || newPassword !== confirmPassword) {
+      showToast({ type: 'error', title: 'Check password', message: 'Min 8 chars and must match.' })
+      return
+    }
+    setSaving(true)
+    try {
+      await settingsService.changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+        confirm_password: confirmPassword,
+      })
+      setPasswordOpen(false)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      showToast({ type: 'success', title: 'Password updated' })
+    } catch (err) {
+      showToast({ type: 'error', title: 'Failed', message: normalizeApiError(err).message })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <BoldCard className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--ss-border)] bg-[#C9B8FF] text-[#0B1230]">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={user?.full_name || 'Avatar'} className="h-full w-full object-cover" />
+            ) : (
+              <User className="h-7 w-7" />
+            )}
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold">{user?.full_name || 'Shop Owner'}</h2>
+              <StatusBadge label={user?.role || 'Owner'} tone="info" />
+            </div>
+            <p className="text-xs text-[var(--ss-muted)]">{user?.email}</p>
+            <p className="text-xs font-semibold text-[var(--ss-muted)]">
+              {user?.plan || 'StockSense Starter'} · {user?.store_id || ''}
+            </p>
+          </div>
+        </div>
+
+        <BoldButton
+          size="sm"
+          variant="secondary"
+          leftIcon={<Sparkles className="h-4 w-4" />}
+          onClick={() => navigate('/profile/avatar')}
+        >
+          Customize Avatar
+        </BoldButton>
+      </BoldCard>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <BoldCard className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-bold">
+              <Store className="h-4 w-4 text-[var(--ss-blue)]" />
+              <span>Store Information</span>
+            </div>
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              leftIcon={<Edit className="h-3.5 w-3.5" />}
+              onClick={() => {
+                setShopName(user?.shop_name || '')
+                setLocation(user?.location || '')
+                setStoreType(user?.store_type || STORE_TYPES[0])
+                setGstin(user?.gstin || '')
+                setEditShopOpen(true)
+              }}
+            >
+              Edit
+            </BoldButton>
+          </div>
+          <div className="space-y-2 text-xs">
+            <div className="flex justify-between">
+              <span className="text-[var(--ss-muted)]">Shop Name</span>
+              <span className="font-bold">{user?.shop_name || '—'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[var(--ss-muted)]">Location</span>
+              <span className="font-bold">{user?.location || '—'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[var(--ss-muted)]">Store Type</span>
+              <span className="font-bold">{user?.store_type || '—'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[var(--ss-muted)]">GSTIN</span>
+              <span className="font-mono font-bold">{user?.gstin || 'Not set'}</span>
+            </div>
+          </div>
+        </BoldCard>
+
+        <BoldCard className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-bold">
+              <User className="h-4 w-4 text-[var(--ss-blue)]" />
+              <span>Account & Security</span>
+            </div>
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              leftIcon={<Edit className="h-3.5 w-3.5" />}
+              onClick={() => {
+                setFullName(user?.full_name || '')
+                setEmail(user?.email || '')
+                setEditUserOpen(true)
+              }}
+            >
+              Edit
+            </BoldButton>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              leftIcon={<KeyRound className="h-4 w-4" />}
+              onClick={() => setPasswordOpen(true)}
+            >
+              Change Password
+            </BoldButton>
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              leftIcon={<Settings className="h-4 w-4" />}
+              onClick={() => navigate('/settings')}
+            >
+              Settings
+            </BoldButton>
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              leftIcon={<LogOut className="h-4 w-4" />}
+              onClick={() => {
+                logout()
+                navigate('/login', { replace: true })
+              }}
+            >
+              Sign Out
+            </BoldButton>
+            <BoldButton
+              size="sm"
+              variant="danger"
+              leftIcon={<Trash2 className="h-4 w-4" />}
+              onClick={() => navigate('/delete-account')}
+            >
+              Delete Account
+            </BoldButton>
+          </div>
+        </BoldCard>
+      </div>
+
+      {/* Edit Shop Dialog */}
+      <BoldDialog open={editShopOpen} onClose={() => setEditShopOpen(false)} title="Edit Store Details">
+        <form onSubmit={handleSaveShop} className="space-y-3.5">
+          <BoldInput label="Shop Name" value={shopName} onChange={(e) => setShopName(e.target.value)} required />
+          <BoldInput label="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
+          <BoldSelect label="Store Type" value={storeType} onChange={(e) => setStoreType(e.target.value)}>
+            {STORE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </BoldSelect>
+          <BoldInput
+            label="GSTIN (Optional)"
+            placeholder="15-character GSTIN"
+            value={gstin}
+            onChange={(e) => setGstin(e.target.value.toUpperCase())}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <BoldButton variant="secondary" size="sm" onClick={() => setEditShopOpen(false)}>
+              Cancel
+            </BoldButton>
+            <BoldButton type="submit" size="sm" loading={saving}>
+              Save
+            </BoldButton>
+          </div>
+        </form>
+      </BoldDialog>
+
+      {/* Edit Profile Dialog */}
+      <BoldDialog open={editUserOpen} onClose={() => setEditUserOpen(false)} title="Edit Owner Info">
+        <form onSubmit={handleSaveProfile} className="space-y-3.5">
+          <BoldInput label="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+          <BoldInput label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <div className="flex justify-end gap-2 pt-2">
+            <BoldButton variant="secondary" size="sm" onClick={() => setEditUserOpen(false)}>
+              Cancel
+            </BoldButton>
+            <BoldButton type="submit" size="sm" loading={saving}>
+              Save
+            </BoldButton>
+          </div>
+        </form>
+      </BoldDialog>
+
+      {/* Change Password Dialog */}
+      <BoldDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Change Password">
+        <form onSubmit={handleChangePassword} className="space-y-3.5">
+          <BoldInput
+            label="Current Password"
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            required
+          />
+          <BoldInput
+            label="New Password"
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            required
+          />
+          <BoldInput
+            label="Confirm New Password"
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <BoldButton variant="secondary" size="sm" onClick={() => setPasswordOpen(false)}>
+              Cancel
+            </BoldButton>
+            <BoldButton type="submit" size="sm" loading={saving}>
+              Update Password
+            </BoldButton>
+          </div>
+        </form>
+      </BoldDialog>
+    </div>
+  )
+}

@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Bell, CheckCheck, RefreshCw, Trash2 } from 'lucide-react'
+import { BoldButton, BoldCard, BoldChip, SkeletonTable, StatusBadge, useToast } from '../../components'
+import { notificationService } from '../../services'
+import { normalizeApiError } from '../../utils/apiError'
+
+interface NotificationItem {
+  key: string
+  type: string
+  title: string
+  message: string
+  is_read?: boolean
+  product_id?: number
+  created_at?: string
+}
+
+const TYPES = ['all', 'low_stock', 'slow_moving', 'sales', 'import']
+
+export function NotificationsPage() {
+  const navigate = useNavigate()
+  const { showToast } = useToast()
+
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [unreadOnly, setUnreadOnly] = useState(false)
+  const [items, setItems] = useState<NotificationItem[]>([])
+  const [loading, setLoading] = useState(true)
+
+  const loadNotifications = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await notificationService.list({
+        type: typeFilter,
+        unread_only: unreadOnly ? 1 : 0,
+        limit: 50,
+      })
+      const d = res.data as { items?: NotificationItem[] } | undefined
+      setItems(d?.items ?? [])
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Failed to load notifications',
+        message: normalizeApiError(err).message,
+      })
+    } finally {
+      setLoading(false)
+    }
+  }, [typeFilter, unreadOnly, showToast])
+
+  useEffect(() => {
+    loadNotifications()
+  }, [loadNotifications])
+
+  const handleMarkRead = async (item: NotificationItem) => {
+    try {
+      if (!item.is_read) {
+        await notificationService.markRead(item.key)
+        setItems((prev) => prev.map((n) => (n.key === item.key ? { ...n, is_read: true } : n)))
+      }
+      if (item.type === 'low_stock' && item.product_id) {
+        navigate(`/inventory/${item.product_id}`)
+      } else if (item.type === 'slow_moving') {
+        navigate('/insights/slow-moving')
+      } else if (item.type === 'sales') {
+        navigate('/sales')
+      } else if (item.type === 'import') {
+        navigate('/inventory/import')
+      }
+    } catch {
+      // Ignore mark read error
+    }
+  }
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationService.markAllRead()
+      setItems((prev) => prev.map((n) => ({ ...n, is_read: true })))
+      showToast({ type: 'success', title: 'All notifications marked read' })
+    } catch (err) {
+      showToast({ type: 'error', title: 'Failed', message: normalizeApiError(err).message })
+    }
+  }
+
+  const handleDismiss = async (key: string) => {
+    try {
+      await notificationService.dismiss(key)
+      setItems((prev) => prev.filter((n) => n.key !== key))
+    } catch (err) {
+      showToast({ type: 'error', title: 'Dismiss failed', message: normalizeApiError(err).message })
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <BoldCard className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <Bell className="h-5 w-5 text-[var(--ss-blue)]" />
+          <div>
+            <h2 className="text-xl font-bold tracking-tight">Notifications</h2>
+            <p className="text-xs text-[var(--ss-muted)]">Store alerts and activity updates.</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <BoldButton size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadNotifications}>
+            Refresh
+          </BoldButton>
+          <BoldButton size="sm" leftIcon={<CheckCheck className="h-4 w-4" />} onClick={handleMarkAllRead}>
+            Mark all read
+          </BoldButton>
+        </div>
+      </BoldCard>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          {TYPES.map((t) => (
+            <BoldChip
+              key={t}
+              label={t.replace('_', ' ').toUpperCase()}
+              selected={typeFilter === t}
+              onClick={() => setTypeFilter(t)}
+            />
+          ))}
+        </div>
+        <BoldChip
+          label="Unread only"
+          selected={unreadOnly}
+          onClick={() => setUnreadOnly((v) => !v)}
+        />
+      </div>
+
+      {loading ? (
+        <SkeletonTable rows={4} />
+      ) : items.length === 0 ? (
+        <BoldCard className="py-10 text-center text-sm text-[var(--ss-muted)]">
+          You&apos;re all caught up! No notifications to display.
+        </BoldCard>
+      ) : (
+        <div className="space-y-3">
+          {items.map((item) => (
+            <BoldCard
+              key={item.key}
+              className={`flex items-start justify-between gap-3 ${
+                item.is_read ? 'opacity-75' : 'bg-[var(--ss-pale-blue)]/30'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => handleMarkRead(item)}
+                className="min-w-0 flex-1 cursor-pointer text-left"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold">{item.title}</span>
+                  {!item.is_read && <StatusBadge label="NEW" tone="placed" />}
+                </div>
+                <p className="mt-1 text-xs text-[var(--ss-muted)]">{item.message}</p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleDismiss(item.key)}
+                aria-label="Dismiss notification"
+                className="cursor-pointer rounded-lg p-1.5 text-[var(--ss-muted)] hover:bg-[#E5484D] hover:text-white"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </BoldCard>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

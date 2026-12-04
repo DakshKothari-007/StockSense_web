@@ -1,0 +1,117 @@
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Bell, Menu, Monitor, Moon, Plus, Sun, User } from 'lucide-react'
+import { BoldButton } from '../components/BoldButton'
+import { useAuth } from '../store/AuthContext'
+import { useTheme } from '../store/ThemeContext'
+import { buildAvatarUrl } from '../utils/avatarUrl'
+
+interface NavbarProps {
+  onMenuClick: () => void
+  unreadCount?: number
+}
+
+const ROUTE_TITLES: { match: (path: string) => boolean; title: string }[] = [
+  { match: (p) => p === '/', title: 'Dashboard' },
+  { match: (p) => p.startsWith('/inventory/import'), title: 'Import Inventory' },
+  { match: (p) => p.startsWith('/inventory/add'), title: 'Add Product' },
+  { match: (p) => p.includes('/edit'), title: 'Edit Product' },
+  { match: (p) => p.startsWith('/inventory/'), title: 'Product Details' },
+  { match: (p) => p === '/inventory', title: 'Inventory' },
+  { match: (p) => p === '/sales/record', title: 'Record Sale' },
+  { match: (p) => p === '/sales/add-product', title: 'Add Product to Bill' },
+  { match: (p) => p.startsWith('/sales'), title: 'Sales Analytics' },
+  { match: (p) => p.startsWith('/insights/reorder'), title: 'Reorder Recommendations' },
+  { match: (p) => p.startsWith('/insights/slow-moving'), title: 'Slow-Moving Clearance' },
+  { match: (p) => p.startsWith('/insights/pairs'), title: 'Product Pairs' },
+  { match: (p) => p.startsWith('/insights'), title: 'Insights Hub' },
+  { match: (p) => p.startsWith('/offers'), title: 'Bundle Offers' },
+  { match: (p) => p.startsWith('/orders/'), title: 'Order Details' },
+  { match: (p) => p.startsWith('/orders'), title: 'Purchase Orders' },
+  { match: (p) => p.startsWith('/notifications'), title: 'Notifications' },
+  { match: (p) => p.startsWith('/ai-chat'), title: 'Dukaan Mitra AI' },
+  { match: (p) => p.startsWith('/profile/avatar'), title: 'Avatar Customizer' },
+  { match: (p) => p.startsWith('/profile'), title: 'Profile' },
+  { match: (p) => p.startsWith('/settings'), title: 'Settings' },
+]
+
+export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { themeMode, cycleThemeMode } = useTheme()
+  const { user } = useAuth()
+  const avatarUrl = buildAvatarUrl(user?.avatar)
+
+  const pageTitle =
+    ROUTE_TITLES.find((item) => item.match(pathname))?.title || 'StockSense'
+
+  const ThemeIcon = themeMode === 'DARK' ? Moon : themeMode === 'LIGHT' ? Sun : Monitor
+
+  return (
+    <header className="sticky top-0 z-30 border-b-2 border-[var(--ss-border)] bg-[var(--ss-card)]">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={onMenuClick}
+            aria-label="Open navigation menu"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <h1 className="truncate text-lg font-bold tracking-tight text-[var(--ss-ink)] sm:text-xl">
+            {pageTitle}
+          </h1>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <BoldButton
+            size="sm"
+            variant="primary"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => navigate('/sales/record')}
+            className="hidden sm:inline-flex"
+          >
+            Record sale
+          </BoldButton>
+
+          <button
+            type="button"
+            onClick={cycleThemeMode}
+            title={`Theme: ${themeMode}`}
+            aria-label={`Switch theme (current: ${themeMode})`}
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40"
+          >
+            <ThemeIcon className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/notifications')}
+            aria-label="Notifications"
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[var(--ss-border)] bg-[#E5484D] px-1 text-[10px] font-bold text-white">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/profile')}
+            aria-label="Profile"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-[var(--ss-border)] bg-[#C9B8FF] text-[#0B1230] hover:brightness-95"
+          >
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={user?.full_name || 'Owner'} className="h-full w-full object-cover" />
+            ) : (
+              <User className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}

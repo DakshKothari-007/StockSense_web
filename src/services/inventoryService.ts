@@ -1,0 +1,67 @@
+import { apiClient } from './api'
+import type { ApiResponse } from '../types'
+
+export interface GetProductsParams {
+  search?: string
+  filter?: string
+  category?: string
+  page?: number
+  limit?: number
+}
+
+export interface ProductPayload {
+  id?: number | string
+  sku?: string
+  new_sku?: string
+  name: string
+  category?: string
+  description?: string
+  price: number
+  cost_price?: number
+  units: number
+  min_stock_threshold?: number
+  status?: string
+  icon_type?: number
+  icon_key?: string | null
+}
+
+export const inventoryService = {
+  async getProducts(params?: GetProductsParams) {
+    const { data } = await apiClient.get<ApiResponse<Record<string, unknown>>>('inventory/get_products.php', { params })
+    return data
+  },
+
+  async getProductDetail(params: { id?: number | string; sku?: string }) {
+    const { data } = await apiClient.get<ApiResponse<Record<string, unknown>>>('inventory/get_product_detail.php', {
+      params,
+    })
+    return data
+  },
+
+  async addProduct(payload: ProductPayload) {
+    const { data } = await apiClient.post<ApiResponse<Record<string, unknown>>>('inventory/add_product.php', payload)
+    return data
+  },
+
+  async updateProduct(payload: Partial<ProductPayload> & { id?: number | string; sku?: string }) {
+    const { data } = await apiClient.post<ApiResponse<Record<string, unknown>>>('inventory/update_product.php', payload)
+    return data
+  },
+
+  async deleteProduct(payload: { id?: number | string; sku?: string }) {
+    const { data } = await apiClient.post<ApiResponse>('inventory/delete_product.php', payload)
+    return data
+  },
+
+  async exportProductsCsv(): Promise<Blob> {
+    const { data } = await apiClient.get<Blob>('inventory/export_products.php', {
+      responseType: 'blob',
+    })
+    return data
+  },
+
+  async importInventoryBatch(payload: { items: Partial<ProductPayload>[]; mode?: 'add_units' | 'set_units' }) {
+    const { data } = await apiClient.post<ApiResponse>('inventory/import_inventory.php', payload)
+    return data
+  },
+}

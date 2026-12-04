@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Edit, PackagePlus, RefreshCw, Trash2 } from 'lucide-react'
+import { BoldButton, BoldCard, BoldDialog, SkeletonCard, StatusBadge, useToast } from '../../components'
+import { ProductAvatar } from '../../components/ProductAvatar'
+import { inventoryService, salesService } from '../../services'
+import type { ProductDetailData, ProductHistoryPoint } from '../../types/inventory'
+import { normalizeApiError } from '../../utils/apiError'
+import { formatINR } from '../../utils/formatters'
+
+export function ProductDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const { showToast } = useToast()
+
+  const [product, setProduct] = useState<ProductDetailData | null>(null)
+  const [history, setHistory] = useState<ProductHistoryPoint[]>([])
+  const [loading, setLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const loadDetail = useCallback(async () => {
+    if (!id) return
+    setLoading(true)
+    setErrorMessage(null)
+    try {
+      const [detailRes, historyRes] = await Promise.all([
+        inventoryService.getProductDetail({ id }),
+        salesService.getProductHistory({ id }).catch(() => null),
+      ])
+      const detailData = detailRes.data as unknown as { product?: ProductDetailData } & ProductDetailData
+      setProduct(detailData.product ?? detailData)
+
+      const histData = historyRes?.data as { history?: ProductHistoryPoint[]; points?: ProductHistoryPoint[] } | undefined
+      setHistory(histData?.history ?? histData?.points ?? [])
+    } catch (err) {
+      setErrorMessage(normalizeApiError(err, 'Failed to load product details.').message)
+    } finally {
+      setLoading(false)
+    }
+  }, [id])
+
+  useEffect(() => {
+    loadDetail()
+  }, [loadDetail])
+
+  const handleDelete = async () => {
+    if (!product) return
+    setDeleting(true)
+    try {
+      await inventoryService.deleteProduct({ id: product.id })
+      showToast({ type: 'success', title: 'Product deleted', message: product.name })
+      navigate('/inventory', { replace: true })
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Cannot delete product',
+        message: normalizeApiError(err, 'Failed to delete product.').message,
+      })
+      setDeleteDialogOpen(false)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SkeletonCard />
+        <SkeletonCard />
+      </div>
+    )
+  }
+
+  if (errorMessage || !product) {
+    return (
+      <BoldCard className="mx-auto max-w-md space-y-4 text-center">
+        <p className="text-sm font-semibold text-[#E5484D]">{errorMessage || 'Product not found.'}</p>
+        <div className="flex justify-center gap-2">
+          <BoldButton size="sm" variant="secondary" onClick={() => navigate('/inventory')}>
+            Back to Inventory
+          </BoldButton>
+          <BoldButton size="sm" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadDetail}>
+            Retry
+          </BoldButton>
+        </div>
+      </BoldCard>
+    )
+  }
+
+  const units = product.raw_units ?? (Number(product.units) || 0)
+  const minThreshold = product.min_stock_threshold ?? 10
+  const sellPrice = product.raw_price ?? (Number(String(product.price ?? 0).replace(/[₹,]/g, '')) || 0)
+  const costPrice = product.raw_cost_price ?? (Number(String(product.cost_price ?? 0).replace(/[₹,]/g, '')) || 0)
+  const maxHistUnits = Math.max(...history.map((h) => h.units), 1)
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BoldButton
+          size="sm"
+          variant="secondary"
+          leftIcon={<ArrowLeft className="h-4 w-4" />}
+          onClick={() => navigate('/inventory')}
+        >
+          Inventory
+        </BoldButton>
+
+        <div className="flex flex-wrap gap-2">
+          <BoldButton
+            size="sm"
+            variant="secondary"
+            leftIcon={<PackagePlus className="h-4 w-4" />}
+            onClick={() => navigate('/insights/reorder')}
+          >
+            Reorder
+          </BoldButton>
+          <BoldButton
+            size="sm"
+            variant="primary"
+            leftIcon={<Edit className="h-4 w-4" />}
+            onClick={() => navigate(`/inventory/${product.id}/edit`)}
+          >
+            Edit
+          </BoldButton>
+          <BoldButton
+            size="sm"
+            variant="danger"
+            leftIcon={<Trash2 className="h-4 w-4" />}
+            onClick={() => setDeleteDialogOpen(true)}
+          >
+            Delete
+          </BoldButton>
+        </div>
+      </div>
+
+      <BoldCard className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-4">
+          <ProductAvatar
+            name={product.name}
+            category={product.category}
+            iconKey={product.icon_key}
+            size="lg"
+          />
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">{product.name}</h2>
+            <p className="text-xs font-medium text-[var(--ss-muted)]">
+              SKU: <span className="font-mono">{product.sku}</span> · {product.category || 'General'}
+            </p>
+            {product.description && (
+              <p className="mt-1 text-xs text-[var(--ss-muted)]">{product.description}</p>
+            )}
+          </div>
+        </div>
+        <StatusBadge
+          label={units <= 0 ? 'Out of stock' : units <= minThreshold ? 'Low stock' : 'In stock'}
+          tone={units <= 0 ? 'out_of_stock' : units <= minThreshold ? 'low_stock' : 'in_stock'}
+        />
+      </BoldCard>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <BoldCard>
+          <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Current Stock</div>
+          <div className="mt-2 text-2xl font-bold">{units} units</div>
+          <div className="text-xs text-[var(--ss-muted)]">Min threshold: {minThreshold}</div>
+        </BoldCard>
+        <BoldCard>
+          <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Pricing</div>
+          <div className="mt-2 text-2xl font-bold">{formatINR(sellPrice)}</div>
+          <div className="text-xs text-[var(--ss-muted)]">Cost: {formatINR(costPrice)}</div>
+        </BoldCard>
+        <BoldCard>
+          <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">30-Day Velocity</div>
+          <div className="mt-2 text-2xl font-bold">{product.sold_last_30_days ?? 0} sold</div>
+          <div className="text-xs text-[var(--ss-muted)]">
+            {product.stock_cover_days != null ? `${product.stock_cover_days} days cover` : 'No recent sales'}
+          </div>
+        </BoldCard>
+        <BoldCard>
+          <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Reorder Status</div>
+          <div className="mt-2 text-2xl font-bold">
+            {product.unitsToReorder ?? product.suggested_reorder_units ?? 0} units
+          </div>
+          <div className="text-xs text-[var(--ss-muted)]">
+            On order: {product.on_order_units ?? 0} units
+          </div>
+        </BoldCard>
+      </div>
+
+      <BoldCard className="space-y-4">
+        <h3 className="text-base font-bold">7-Day Sales History</h3>
+        {history.length === 0 ? (
+          <p className="py-6 text-center text-sm text-[var(--ss-muted)]">
+            No sales recorded for this product in the last 7 days.
+          </p>
+        ) : (
+          <div className="flex h-40 items-end gap-3 pt-2">
+            {history.map((pt) => {
+              const pct = pt.units > 0 ? Math.max((pt.units / maxHistUnits) * 100, 10) : 4
+              return (
+                <div key={pt.date} className="flex flex-1 flex-col items-center gap-1.5">
+                  <span className="text-[11px] font-bold">{pt.units}</span>
+                  <div className="flex h-24 w-full items-end">
+                    <div
+                      style={{ height: `${pct}%` }}
+                      className={`w-full rounded-t-lg border-2 border-[var(--ss-border)] ${
+                        pt.units > 0 ? 'bg-[var(--ss-blue)]' : 'bg-[var(--ss-ink)]/10'
+                      }`}
+                    />
+                  </div>
+                  <span className="text-[10px] font-semibold text-[var(--ss-muted)]">
+                    {pt.day_label}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </BoldCard>
+
+      <BoldDialog
+        open={deleteDialogOpen}
+        onClose={() => setDeleteDialogOpen(false)}
+        title="Delete product?"
+        description={`Are you sure you want to delete "${product.name}"? Products with open purchase orders or sales history cannot be deleted.`}
+        footer={
+          <>
+            <BoldButton variant="secondary" size="sm" onClick={() => setDeleteDialogOpen(false)}>
+              Cancel
+            </BoldButton>
+            <BoldButton variant="danger" size="sm" loading={deleting} onClick={handleDelete}>
+              Delete product
+            </BoldButton>
+          </>
+        }
+      />
+    </div>
+  )
+}

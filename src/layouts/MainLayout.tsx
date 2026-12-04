@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Bot, Home, Package, Sparkles, User } from 'lucide-react'
+import { notificationService } from '../services'
+import { Navbar } from './Navbar'
+import { Sidebar } from './Sidebar'
+
+const MOBILE_TABS = [
+  { label: 'Home', to: '/', icon: Home, end: true },
+  { label: 'Inventory', to: '/inventory', icon: Package },
+  { label: 'Insights', to: '/insights', icon: Sparkles },
+  { label: 'Profile', to: '/profile', icon: User },
+]
+
+export function MainLayout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    let cancelled = false
+    notificationService
+      .getUnreadCount()
+      .then((res) => {
+        if (!cancelled) {
+          setUnreadCount(res.data?.unread_count ?? 0)
+        }
+      })
+      .catch(() => {
+        // Ignore transient badge fetch errors
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [pathname])
+
+  return (
+    <div className="flex min-h-screen bg-[var(--ss-bg)] text-[var(--ss-ink)]">
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Navbar onMenuClick={() => setSidebarOpen(true)} unreadCount={unreadCount} />
+
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-8">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Floating Dukaan Mitra AI launcher on mobile/tablet */}
+      <button
+        type="button"
+        onClick={() => navigate('/ai-chat')}
+        aria-label="Open Dukaan Mitra AI"
+        className="fixed right-4 bottom-20 z-30 flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-blue)] text-white shadow-[3px_3px_0px_var(--ss-shadow)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:hidden"
+      >
+        <Bot className="h-5 w-5" />
+      </button>
+
+      {/* Mobile Bottom Navigation (matches Android 4-tab bar) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t-2 border-[var(--ss-border)] bg-[var(--ss-card)] md:hidden"
+      >
+        {MOBILE_TABS.map((tab) => {
+          const Icon = tab.icon
+          return (
+            <NavLink
+              key={tab.to}
+              to={tab.to}
+              end={tab.end}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold transition-colors ${
+                  isActive
+                    ? 'bg-[#FFC93C] text-[#0B1230]'
+                    : 'text-[var(--ss-muted)] hover:text-[var(--ss-ink)]'
+                }`
+              }
+            >
+              <Icon className="h-4 w-4" />
+              <span>{tab.label}</span>
+            </NavLink>
+          )
+        })}
+      </nav>
+    </div>
+  )
+}
