@@ -1,61 +1,58 @@
-import {
-  Apple,
-  Baby,
-  BatteryCharging,
-  Beef,
-  Candy,
-  Carrot,
-  Coffee,
-  Cookie,
-  Croissant,
-  Dog,
-  Droplet,
-  Gift,
-  Milk,
-  Package,
-  PenTool,
-  Pill,
-  Sparkles,
-  SprayCan,
-  Utensils,
-  Wheat,
-} from 'lucide-react'
+import { useState } from 'react'
+import { Package } from 'lucide-react'
 import { useTheme } from '../store/ThemeContext'
+import { PRODUCT_ICON_DEPARTMENTS } from '../utils/productIconCatalog'
 
 interface DepartmentStyle {
   id: string
-  icon: typeof Package
   lightBg: string
   darkBg: string
   keywords: string[]
 }
 
 const DEPARTMENTS: DepartmentStyle[] = [
-  { id: 'fruits', icon: Apple, lightBg: '#FFF1F2', darkBg: '#4C1D24', keywords: ['fruit', 'apple', 'mango', 'banana', 'berry', 'orange'] },
-  { id: 'vegetables', icon: Carrot, lightBg: '#F3E8FF', darkBg: '#3B0764', keywords: ['veg', 'potato', 'onion', 'tomato', 'greens', 'carrot'] },
-  { id: 'dairy', icon: Milk, lightBg: '#F0F9FF', darkBg: '#164E63', keywords: ['dairy', 'milk', 'butter', 'cheese', 'egg', 'curd', 'paneer', 'ghee'] },
-  { id: 'bakery', icon: Croissant, lightBg: '#FFFBEB', darkBg: '#451A03', keywords: ['bake', 'bread', 'roti', 'bun', 'cake', 'rusk'] },
-  { id: 'snacks', icon: Cookie, lightBg: '#FFF7ED', darkBg: '#431407', keywords: ['snack', 'biscuit', 'chip', 'namkeen', 'cookie', 'noodle'] },
-  { id: 'sweets', icon: Candy, lightBg: '#FDF2F8', darkBg: '#500724', keywords: ['sweet', 'choc', 'dessert', 'candy', 'mithai', 'sugar'] },
-  { id: 'staples', icon: Wheat, lightBg: '#FEFCE8', darkBg: '#422006', keywords: ['staple', 'grain', 'rice', 'flour', 'atta', 'dal', 'pulse', 'salt', 'grocer'] },
-  { id: 'spices_oils', icon: Droplet, lightBg: '#FEF3C7', darkBg: '#3F2D06', keywords: ['spice', 'oil', 'masala', 'sauce', 'pickle'] },
-  { id: 'beverages', icon: Coffee, lightBg: '#EFF6FF', darkBg: '#1E3A8A', keywords: ['bev', 'drink', 'tea', 'coffee', 'juice', 'soda', 'water'] },
-  { id: 'meat_fish', icon: Beef, lightBg: '#FFF1F2', darkBg: '#4C0519', keywords: ['meat', 'fish', 'poultry', 'chicken', 'seafood'] },
-  { id: 'cleaning', icon: SprayCan, lightBg: '#EEF2FF', darkBg: '#1E1B4B', keywords: ['clean', 'wash', 'detergent', 'soap', 'house'] },
-  { id: 'personal_care', icon: Sparkles, lightBg: '#F5F3FF', darkBg: '#2E1065', keywords: ['person', 'care', 'cosmetic', 'shampoo', 'hygiene', 'tooth'] },
-  { id: 'baby_care', icon: Baby, lightBg: '#EFF6FF', darkBg: '#172554', keywords: ['baby', 'infant', 'diaper'] },
-  { id: 'pet_care', icon: Dog, lightBg: '#FDF8F6', darkBg: '#382319', keywords: ['pet', 'dog', 'cat'] },
-  { id: 'stationery', icon: PenTool, lightBg: '#F8FAFC', darkBg: '#1E293B', keywords: ['station', 'office', 'pen', 'book', 'paper'] },
-  { id: 'kitchenware', icon: Utensils, lightBg: '#F4F4F5', darkBg: '#27272A', keywords: ['kitchen', 'utensil', 'cook', 'plate'] },
-  { id: 'electronics', icon: BatteryCharging, lightBg: '#EFF6FF', darkBg: '#1E3A8A', keywords: ['electr', 'battery', 'gadget', 'appliance', 'bulb'] },
-  { id: 'health', icon: Pill, lightBg: '#FFE4E6', darkBg: '#4C0519', keywords: ['health', 'med', 'pharma', 'pill'] },
-  { id: 'toys_gifts', icon: Gift, lightBg: '#FAF5FF', darkBg: '#3B0764', keywords: ['toy', 'gift', 'game', 'puja', 'festiv'] },
+  { id: 'fruits', lightBg: '#FFF1F2', darkBg: '#4C1D24', keywords: ['fruit', 'berry', 'apple'] },
+  { id: 'vegetables', lightBg: '#F3E8FF', darkBg: '#3B0764', keywords: ['veg', 'greens', 'herb'] },
+  { id: 'dairy', lightBg: '#F0F9FF', darkBg: '#164E63', keywords: ['dairy', 'milk', 'cheese', 'egg', 'curd', 'paneer'] },
+  { id: 'bakery', lightBg: '#FFFBEB', darkBg: '#451A03', keywords: ['bake', 'bread', 'roti', 'bun'] },
+  { id: 'snacks', lightBg: '#FFF7ED', darkBg: '#431407', keywords: ['snack', 'biscuit', 'chip', 'namkeen', 'cookie'] },
+  { id: 'sweets', lightBg: '#FDF2F8', darkBg: '#500724', keywords: ['sweet', 'choc', 'dessert', 'candy'] },
+  { id: 'staples', lightBg: '#FEFCE8', darkBg: '#422006', keywords: ['staple', 'grain', 'rice', 'flour', 'atta', 'dal', 'pulse'] },
+  { id: 'spices_oils', lightBg: '#FEF3C7', darkBg: '#3F2D06', keywords: ['spice', 'oil', 'masala', 'sauce'] },
+  { id: 'beverages', lightBg: '#EFF6FF', darkBg: '#1E3A8A', keywords: ['bev', 'drink', 'tea', 'coffee', 'juice', 'soda'] },
+  { id: 'meat_fish', lightBg: '#FFF1F2', darkBg: '#4C0519', keywords: ['meat', 'fish', 'poultry', 'chicken', 'seafood'] },
+  { id: 'cleaning', lightBg: '#EEF2FF', darkBg: '#1E1B4B', keywords: ['clean', 'wash', 'detergent', 'house'] },
+  { id: 'personal_care', lightBg: '#F5F3FF', darkBg: '#2E1065', keywords: ['person', 'care', 'cosmetic', 'shampoo', 'hygiene'] },
+  { id: 'baby_care', lightBg: '#EFF6FF', darkBg: '#172554', keywords: ['baby', 'infant', 'diaper'] },
+  { id: 'pet_care', lightBg: '#FDF8F6', darkBg: '#382319', keywords: ['pet', 'dog', 'cat'] },
+  { id: 'stationery', lightBg: '#F8FAFC', darkBg: '#1E293B', keywords: ['station', 'office', 'pen', 'book'] },
+  { id: 'kitchenware', lightBg: '#F4F4F5', darkBg: '#27272A', keywords: ['kitchen', 'utensil', 'cook', 'plate'] },
+  { id: 'electronics', lightBg: '#EFF6FF', darkBg: '#1E3A8A', keywords: ['electr', 'battery', 'gadget', 'appliance'] },
+  { id: 'health', lightBg: '#FFE4E6', darkBg: '#4C0519', keywords: ['health', 'med', 'pharma', 'pill'] },
+  { id: 'toys_gifts', lightBg: '#FAF5FF', darkBg: '#3B0764', keywords: ['toy', 'gift', 'game', 'puja', 'festiv'] },
+  { id: 'general', lightBg: '#F3F4F6', darkBg: '#1F2937', keywords: [] },
 ]
+
+function resolveDepartment(iconKey: string | null | undefined, category?: string): DepartmentStyle {
+  const cleanKey = iconKey?.trim().toLowerCase()
+  if (cleanKey && PRODUCT_ICON_DEPARTMENTS[cleanKey]) {
+    const deptId = PRODUCT_ICON_DEPARTMENTS[cleanKey]
+    const match = DEPARTMENTS.find((d) => d.id === deptId)
+    if (match) return match
+  }
+  const cleanCat = (category || '').trim().toLowerCase()
+  if (cleanCat) {
+    const match = DEPARTMENTS.find((d) => d.keywords.some((kw) => cleanCat.includes(kw)))
+    if (match) return match
+  }
+  return DEPARTMENTS[DEPARTMENTS.length - 1]
+}
 
 interface ProductAvatarProps {
   name?: string
   category?: string
   iconKey?: string | null
+  iconType?: number | null
   size?: 'sm' | 'md' | 'lg'
 }
 
@@ -66,22 +63,19 @@ export function ProductAvatar({
   size = 'md',
 }: ProductAvatarProps) {
   const { isDark } = useTheme()
-  const haystack = `${iconKey || ''} ${category || ''} ${name || ''}`.toLowerCase()
+  const [imgError, setImgError] = useState(false)
 
-  const dept =
-    DEPARTMENTS.find(
-      (d) =>
-        (iconKey && iconKey.toLowerCase().includes(d.id)) ||
-        d.keywords.some((kw) => haystack.includes(kw))
-    ) ?? null
+  const cleanKey = iconKey?.trim().toLowerCase() || ''
+  const hasCatalogIcon = Boolean(cleanKey && PRODUCT_ICON_DEPARTMENTS[cleanKey] && !imgError)
+  const dept = resolveDepartment(cleanKey, category)
 
-  const Icon = dept?.icon ?? Package
-  const bgColor = dept ? (isDark ? dept.darkBg : dept.lightBg) : isDark ? '#1F2937' : '#F3F4F6'
+  const bgColor = isDark ? dept.darkBg : dept.lightBg
   const iconColor = isDark ? '#FFF4DC' : '#0B1230'
 
   const sizeClass =
     size === 'sm' ? 'h-9 w-9 rounded-xl' : size === 'lg' ? 'h-12 w-12 rounded-2xl' : 'h-10 w-10 rounded-xl'
-  const iconClass = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-6 w-6' : 'h-5 w-5'
+  const imgClass = size === 'sm' ? 'h-6 w-6' : size === 'lg' ? 'h-8 w-8' : 'h-7 w-7'
+  const fallbackClass = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-6 w-6' : 'h-5 w-5'
 
   return (
     <div
@@ -89,7 +83,18 @@ export function ProductAvatar({
       aria-label={name ? `${name} icon` : 'Product icon'}
       className={`flex shrink-0 items-center justify-center border-2 border-[var(--ss-border)] ${sizeClass}`}
     >
-      <Icon className={iconClass} />
+      {hasCatalogIcon ? (
+        <img
+          src={`/icons/${encodeURIComponent(cleanKey)}.svg`}
+          alt={name ? `${name} icon` : cleanKey}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgError(true)}
+          className={`${imgClass} object-contain`}
+        />
+      ) : (
+        <Package className={fallbackClass} />
+      )}
     </div>
   )
 }

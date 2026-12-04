@@ -24,7 +24,7 @@ import {
   StatusBadge,
   type TableColumn,
 } from '../components'
-import { dashboardService, salesService } from '../services'
+import { aiService, dashboardService, insightsService, reorderService, salesService } from '../services'
 import { useAuth } from '../store/AuthContext'
 import type {
   AlertStockItem,
@@ -43,10 +43,39 @@ export function DashboardPage() {
 
   const [summary, setSummary] = useState<DashboardSummaryData | null>(null)
   const [recentBills, setRecentBills] = useState<RecentSaleBill[]>([])
+  const [dailySummary, setDailySummary] = useState<string | null>(null)
+  const [summaryUpdatedAt, setSummaryUpdatedAt] = useState<string>('')
+  const [summaryRefreshing, setSummaryRefreshing] = useState(false)
+  const [opportunitiesCount, setOpportunitiesCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [alertTab, setAlertTab] = useState<AlertTab>('low_stock')
+
+  const formatIndianTime = () =>
+    new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(new Date())
+
+  const refreshDailySummary = useCallback(async () => {
+    setSummaryRefreshing(true)
+    try {
+      const res = await aiService.getDailySummary()
+      if (res.data?.summary) {
+        setDailySummary(res.data.summary)
+        setSummaryUpdatedAt(formatIndianTime())
+      }
+    } catch {
+      // Optional daily summary
+    } finally {
+      setSummaryRefreshing(false)
+    }
+  }, [])
 
   const loadDashboard = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
@@ -57,15 +86,43 @@ export function DashboardPage() {
     setErrorMessage(null)
 
     try {
-      const [summaryRes, billsRes] = await Promise.all([
+      const [summaryRes, billsRes, dailyRes, reRes, smRes, ppRes, hiRes] = await Promise.all([
         dashboardService.getSummary(),
         salesService.listSales({ page: 1, limit: 5 }).catch(() => null),
+        aiService.getDailySummary().catch(() => null),
+        reorderService.listRecommendations({ limit: 100 }).catch(() => null),
+        insightsService.getSlowMoving().catch(() => null),
+        insightsService.getProductPairs().catch(() => null),
+        insightsService.getHistory({ limit: 25 }).catch(() => null),
       ])
 
       setSummary(summaryRes.data as unknown as DashboardSummaryData)
 
       const billsData = billsRes?.data as { bills?: RecentSaleBill[] } | undefined
       setRecentBills(billsData?.bills ?? [])
+
+      if (dailyRes?.data?.summary) {
+        setDailySummary(dailyRes.data.summary)
+        setSummaryUpdatedAt(formatIndianTime())
+      }
+
+      const hiList = (hiRes?.data as { items?: { recommendation_type: string; product_1?: { product_id: number } | null }[] } | undefined)?.items ?? []
+      const respondedReorderIds = new Set(
+        hiList
+          .filter((h) => h.recommendation_type === 'reorder' && h.product_1?.product_id)
+          .map((h) => h.product_1!.product_id)
+      )
+      const reItems = ((reRes?.data as { items?: { product?: { id: number } }[] } | undefined)?.items ?? []).filter(
+        (i) => i.product?.id && !respondedReorderIds.has(i.product.id)
+      )
+      const smData = smRes?.data as { items?: unknown[]; has_enough_sales_history?: boolean } | undefined
+      const smCount = smData?.has_enough_sales_history === false ? 0 : (smData?.items?.length ?? 0)
+      const ppData = ppRes?.data as { items?: unknown[]; pairs?: unknown[]; has_enough_sales_history?: boolean } | undefined
+      const ppCount =
+        ppData?.has_enough_sales_history === false
+          ? 0
+          : Math.min((ppData?.items ?? ppData?.pairs ?? []).length, 5)
+      setOpportunitiesCount(reItems.length + smCount + ppCount)
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load dashboard summary.').message)
     } finally {
@@ -333,10 +390,16 @@ export function DashboardPage() {
       {/* AI Priorities & Stock Alerts */}
       <div className="grid gap-6 lg:grid-cols-3">
         <BoldCard className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[var(--ss-blue)]" />
               <h3 className="text-base font-bold">AI Priorities</h3>
+              {opportunitiesCount != null && (
+                <StatusBadge
+                  label={`${opportunitiesCount} ${opportunitiesCount === 1 ? 'opportunity' : 'opportunities'}`}
+                  tone="placed"
+                />
+              )}
             </div>
             <button
               type="button"
@@ -348,7 +411,7 @@ export function DashboardPage() {
           </div>
 
           {summary.ai_priorities.length === 0 ? (
-            <p className="py-6 text-center text-sm text-[var(--ss-muted)]">
+            <p className="py-4 text-center text-sm text-[var(--ss-muted)]">
               No urgent reorder or clearance priorities right now.
             </p>
           ) : (
@@ -374,6 +437,34 @@ export function DashboardPage() {
                   <p className="mt-1 text-xs opacity-85">{item.subtitle}</p>
                 </BoldCard>
               ))}
+            </div>
+          )}
+
+          {dailySummary && (
+            <div className="rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <Bot className="h-3.5 w-3.5 text-[var(--ss-blue)]" />
+                  <span>Daily summary</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={refreshDailySummary}
+                  disabled={summaryRefreshing}
+                  aria-label="Refresh daily summary"
+                  className="cursor-pointer rounded p-1 hover:bg-[var(--ss-pale-blue)]/30"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${summaryRefreshing ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+              <p className="mt-1.5 whitespace-pre-line leading-relaxed text-[var(--ss-ink)]">
+                {dailySummary}
+              </p>
+              {summaryUpdatedAt && (
+                <p className="mt-2 text-[11px] font-medium text-[var(--ss-muted)]">
+                  Live store data · Updated {summaryUpdatedAt} IST
+                </p>
+              )}
             </div>
           )}
         </BoldCard>

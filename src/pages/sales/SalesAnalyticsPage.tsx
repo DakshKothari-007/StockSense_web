@@ -27,11 +27,20 @@ const PERIODS = [
   { label: 'This Month', value: 'this_month' },
 ]
 
+interface DailySalesPoint {
+  date: string
+  day_label: string
+  sales_amount?: number
+  amount?: number
+  bills_count: number
+  is_current_day?: boolean
+}
+
 interface SalesSummaryData {
   total_sales_amount: number
   total_bills_count: number
   average_bill_amount: number
-  daily_sales_points: { date: string; day_label: string; amount: number; bills_count: number }[]
+  daily_sales_points: DailySalesPoint[]
   top_selling_products: { product_id: number; name: string; units_sold: number; revenue: number }[]
 }
 
@@ -47,6 +56,8 @@ export function SalesAnalyticsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptBillData | null>(null)
   const [importing, setImporting] = useState(false)
+  const [hoveredPoint, setHoveredPoint] = useState<DailySalesPoint | null>(null)
+  const [pinnedPoint, setPinnedPoint] = useState<DailySalesPoint | null>(null)
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true)
@@ -57,6 +68,8 @@ export function SalesAnalyticsPage() {
         salesService.listSales({ page: 1, limit: 20 }),
       ])
       setSummary(sumRes.data as unknown as SalesSummaryData)
+      setHoveredPoint(null)
+      setPinnedPoint(null)
       const listData = listRes.data as { bills?: ReceiptBillData[] } | undefined
       setBills(listData?.bills ?? [])
     } catch (err) {
@@ -101,8 +114,14 @@ export function SalesAnalyticsPage() {
     { key: 'total', header: 'Total', align: 'right', render: (b) => formatINR(b.total_amount) },
   ]
 
-  const chartPoints = (summary?.daily_sales_points ?? []).slice(-14)
-  const maxAmount = Math.max(...chartPoints.map((p) => p.amount), 1)
+  const chartPoints = (summary?.daily_sales_points ?? []).map((pt) => ({
+    ...pt,
+    resolvedAmount: Number(pt.sales_amount ?? pt.amount ?? 0),
+  }))
+  const maxAmount = Math.max(...chartPoints.map((p) => p.resolvedAmount), 0)
+  const chartTotal = chartPoints.reduce((sum, p) => sum + p.resolvedAmount, 0)
+  const activePoint = hoveredPoint ?? pinnedPoint
+  const labelStep = chartPoints.length > 45 ? 10 : chartPoints.length > 16 ? 5 : chartPoints.length > 10 ? 2 : 1
 
   return (
     <div className="space-y-6">
@@ -162,35 +181,79 @@ export function SalesAnalyticsPage() {
 
             <div className="grid gap-6 lg:grid-cols-3">
               <BoldCard className="space-y-4 lg:col-span-2">
-                <h3 className="text-base font-bold">Daily Sales Trend</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold">Daily Sales Trend</h3>
+                    <p className="text-xs text-[var(--ss-muted)]">
+                      {activePoint
+                        ? `${activePoint.day_label} (${activePoint.date}): ${formatINR(Number(activePoint.sales_amount ?? activePoint.amount ?? 0))} · ${activePoint.bills_count} bill(s)`
+                        : `Period total: ${formatINR(chartTotal, false)} · Hover or tap a bar`}
+                    </p>
+                  </div>
+                </div>
                 {chartPoints.length === 0 ? (
                   <p className="py-8 text-center text-sm text-[var(--ss-muted)]">
                     No daily sales data in this period.
                   </p>
                 ) : (
-                  <div className="flex h-44 items-end gap-1.5 pt-2 sm:gap-2">
-                    {chartPoints.map((pt) => {
-                      const pct = pt.amount > 0 ? Math.max((pt.amount / maxAmount) * 100, 8) : 3
-                      return (
-                        <div
-                          key={pt.date}
-                          title={`${pt.day_label}: ${formatINR(pt.amount)} (${pt.bills_count} bills)`}
-                          className="group flex flex-1 flex-col items-center gap-1"
-                        >
-                          <div className="flex h-32 w-full items-end">
-                            <div
-                              style={{ height: `${pct}%` }}
-                              className={`w-full rounded-t-lg border-2 border-[var(--ss-border)] transition-all ${
-                                pt.amount > 0 ? 'bg-[var(--ss-blue)] group-hover:brightness-110' : 'bg-[var(--ss-ink)]/10'
-                              }`}
-                            />
-                          </div>
-                          <span className="truncate text-[10px] font-semibold text-[var(--ss-muted)]">
-                            {pt.day_label}
-                          </span>
-                        </div>
-                      )
-                    })}
+                  <div className="overflow-x-auto pb-1">
+                    <div
+                      className={`flex h-48 items-end gap-1 pt-2 ${
+                        chartPoints.length <= 2 ? 'justify-center gap-4' : ''
+                      }`}
+                      style={{
+                        minWidth: chartPoints.length > 35 ? `${chartPoints.length * 14}px` : undefined,
+                      }}
+                    >
+                      {chartPoints.map((pt, idx) => {
+                        const amt = pt.resolvedAmount
+                        const pct =
+                          amt > 0 && maxAmount > 0 ? Math.max((amt / maxAmount) * 100, 6) : 0
+                        const isSelected = activePoint?.date === pt.date
+                        const showLabel =
+                          idx === 0 || idx === chartPoints.length - 1 || idx % labelStep === 0
+                        return (
+                          <button
+                            key={pt.date}
+                            type="button"
+                            onMouseEnter={() => setHoveredPoint(pt)}
+                            onMouseLeave={() => setHoveredPoint(null)}
+                            onClick={() =>
+                              setPinnedPoint((prev) => (prev?.date === pt.date ? null : pt))
+                            }
+                            title={`${pt.day_label}: ${formatINR(amt)} (${pt.bills_count} bills)`}
+                            className={`group flex flex-col items-center gap-1 focus:outline-none ${
+                              chartPoints.length <= 2 ? 'w-20' : 'min-w-0 flex-1'
+                            }`}
+                          >
+                            <div className="flex h-36 w-full items-end">
+                              {amt > 0 ? (
+                                <div
+                                  style={{ height: `${pct}%` }}
+                                  className={`w-full rounded-t-md border-2 border-[var(--ss-border)] transition-all ${
+                                    isSelected
+                                      ? 'bg-[#FFC93C]'
+                                      : pt.is_current_day
+                                        ? 'bg-[#FFC93C]/90 group-hover:bg-[#FFC93C]'
+                                        : 'bg-[var(--ss-blue)] group-hover:brightness-110'
+                                  }`}
+                                />
+                              ) : (
+                                <div
+                                  style={{ height: '4px' }}
+                                  className={`w-full rounded-full transition-all ${
+                                    isSelected ? 'bg-[#FFC93C]' : 'bg-[var(--ss-ink)]/15'
+                                  }`}
+                                />
+                              )}
+                            </div>
+                            <span className="h-4 truncate text-[10px] font-semibold text-[var(--ss-muted)]">
+                              {showLabel ? pt.day_label : ''}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                 )}
               </BoldCard>

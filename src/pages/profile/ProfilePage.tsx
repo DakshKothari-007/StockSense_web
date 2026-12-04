@@ -170,105 +170,116 @@ export function ProfilePage() {
         </BoldButton>
       </BoldCard>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <BoldCard className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 font-bold">
-              <Store className="h-4 w-4 text-[var(--ss-blue)]" />
-              <span>Store Information</span>
+      <div className="grid items-stretch gap-6 md:grid-cols-2">
+        <BoldCard className="flex h-full flex-col justify-between space-y-4">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-bold">
+                <Store className="h-4 w-4 text-[var(--ss-blue)]" />
+                <span>Store Information</span>
+              </div>
+              <BoldButton
+                size="sm"
+                variant="secondary"
+                leftIcon={<Edit className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  setShopName(user?.shop_name || '')
+                  setLocation(user?.location || '')
+                  setStoreType(user?.store_type || STORE_TYPES[0])
+                  setGstin(user?.gstin || '')
+                  setEditShopOpen(true)
+                }}
+              >
+                Edit
+              </BoldButton>
             </div>
-            <BoldButton
-              size="sm"
-              variant="secondary"
-              leftIcon={<Edit className="h-3.5 w-3.5" />}
-              onClick={() => {
-                setShopName(user?.shop_name || '')
-                setLocation(user?.location || '')
-                setStoreType(user?.store_type || STORE_TYPES[0])
-                setGstin(user?.gstin || '')
-                setEditShopOpen(true)
-              }}
-            >
-              Edit
-            </BoldButton>
-          </div>
-          <div className="space-y-2 text-xs">
-            <div className="flex justify-between">
-              <span className="text-[var(--ss-muted)]">Shop Name</span>
-              <span className="font-bold">{user?.shop_name || '—'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--ss-muted)]">Location</span>
-              <span className="font-bold">{user?.location || '—'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--ss-muted)]">Store Type</span>
-              <span className="font-bold">{user?.store_type || '—'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--ss-muted)]">GSTIN</span>
-              <span className="font-mono font-bold">{user?.gstin || 'Not set'}</span>
+            <div className="space-y-2.5 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--ss-muted)]">Shop Name</span>
+                <span className="text-right font-bold">{user?.shop_name || '—'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--ss-muted)]">Location</span>
+                <span className="text-right font-bold">{user?.location || '—'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--ss-muted)]">Store Type</span>
+                <span className="text-right font-bold">{user?.store_type || '—'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--ss-muted)]">GSTIN</span>
+                <span className="text-right font-mono font-bold">{user?.gstin || 'Not set'}</span>
+              </div>
             </div>
           </div>
         </BoldCard>
 
-        <BoldCard className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 font-bold">
-              <User className="h-4 w-4 text-[var(--ss-blue)]" />
-              <span>Account & Security</span>
+        <BoldCard className="flex h-full flex-col justify-between space-y-4">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-bold">
+                <User className="h-4 w-4 text-[var(--ss-blue)]" />
+                <span>Account & Security</span>
+              </div>
+              <BoldButton
+                size="sm"
+                variant="secondary"
+                leftIcon={<Edit className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  setFullName(user?.full_name || '')
+                  setEmail(user?.email || '')
+                  setEditUserOpen(true)
+                }}
+              >
+                Edit
+              </BoldButton>
             </div>
-            <BoldButton
-              size="sm"
-              variant="secondary"
-              leftIcon={<Edit className="h-3.5 w-3.5" />}
-              onClick={() => {
-                setFullName(user?.full_name || '')
-                setEmail(user?.email || '')
-                setEditUserOpen(true)
-              }}
-            >
-              Edit
-            </BoldButton>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <BoldButton
+                size="sm"
+                variant="secondary"
+                className="w-full"
+                leftIcon={<KeyRound className="h-4 w-4" />}
+                onClick={() => {
+                  setPasswordEmail(user?.email || '')
+                  setNewPassword('')
+                  setConfirmPassword('')
+                  setPasswordError(null)
+                  setPasswordOpen(true)
+                }}
+              >
+                Change Password
+              </BoldButton>
+              <BoldButton
+                size="sm"
+                variant="secondary"
+                className="w-full"
+                leftIcon={<Settings className="h-4 w-4" />}
+                onClick={() => navigate('/settings')}
+              >
+                Settings
+              </BoldButton>
+              <BoldButton
+                size="sm"
+                variant="secondary"
+                className="w-full"
+                leftIcon={<LogOut className="h-4 w-4" />}
+                onClick={() => {
+                  logout()
+                  navigate('/login', { replace: true })
+                }}
+              >
+                Sign Out
+              </BoldButton>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <BoldButton
-              size="sm"
-              variant="secondary"
-              leftIcon={<KeyRound className="h-4 w-4" />}
-              onClick={() => {
-                setPasswordEmail(user?.email || '')
-                setNewPassword('')
-                setConfirmPassword('')
-                setPasswordError(null)
-                setPasswordOpen(true)
-              }}
-            >
-              Change Password
-            </BoldButton>
-            <BoldButton
-              size="sm"
-              variant="secondary"
-              leftIcon={<Settings className="h-4 w-4" />}
-              onClick={() => navigate('/settings')}
-            >
-              Settings
-            </BoldButton>
-            <BoldButton
-              size="sm"
-              variant="secondary"
-              leftIcon={<LogOut className="h-4 w-4" />}
-              onClick={() => {
-                logout()
-                navigate('/login', { replace: true })
-              }}
-            >
-              Sign Out
-            </BoldButton>
+          <div className="border-t border-[var(--ss-border)]/15 pt-3">
             <BoldButton
               size="sm"
               variant="danger"
+              className="w-full sm:w-auto"
               leftIcon={<Trash2 className="h-4 w-4" />}
               onClick={() => navigate('/delete-account')}
             >

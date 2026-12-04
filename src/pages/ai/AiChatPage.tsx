@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Bot,
   Mic,
   MicOff,
-  RefreshCw,
   RotateCcw,
   Send,
-  Sparkles,
   Trash2,
   Volume2,
   VolumeX,
@@ -126,8 +124,6 @@ export function AiChatPage() {
   const [ttsEnabled, setTtsEnabled] = useState(false)
   const [listening, setListening] = useState(false)
   const [sending, setSending] = useState(false)
-  const [dailySummary, setDailySummary] = useState<string | null>(null)
-  const [summaryLoading, setSummaryLoading] = useState(false)
 
   useEffect(() => {
     try {
@@ -137,22 +133,6 @@ export function AiChatPage() {
     }
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, sending])
-
-  const loadDailySummary = useCallback(async () => {
-    setSummaryLoading(true)
-    try {
-      const res = await aiService.getDailySummary()
-      if (res.data?.summary) setDailySummary(res.data.summary)
-    } catch {
-      // Optional daily summary
-    } finally {
-      setSummaryLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadDailySummary()
-  }, [loadDailySummary])
 
   const speakText = (text: string) => {
     if (!ttsEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return
@@ -312,27 +292,6 @@ export function AiChatPage() {
           )}
         </div>
       </BoldCard>
-
-      {dailySummary && (
-        <BoldCard tone="yellow" className="text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 font-bold text-[#0B1230]">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Daily Business Summary</span>
-            </div>
-            <button
-              type="button"
-              onClick={loadDailySummary}
-              disabled={summaryLoading}
-              aria-label="Refresh daily summary"
-              className="cursor-pointer rounded p-1 text-[#0B1230] hover:bg-black/10"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${summaryLoading ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
-          <p className="mt-1 whitespace-pre-line text-[#0B1230]/85">{dailySummary}</p>
-        </BoldCard>
-      )}
 
       <BoldCard className="flex min-h-[380px] flex-col justify-between gap-4">
         <div className="max-h-[460px] space-y-4 overflow-y-auto pr-1">

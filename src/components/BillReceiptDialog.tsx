@@ -1,10 +1,13 @@
 import { Printer } from 'lucide-react'
 import { BoldButton, BoldDialog } from './index'
+import { ProductAvatar } from './ProductAvatar'
 import { formatDateTime, formatINR } from '../utils/formatters'
 
 export interface ReceiptLineItem {
   name?: string
   product_name?: string
+  category?: string
+  icon_key?: string | null
   quantity: number
   unit_price: number
   line_total?: number
@@ -70,14 +73,22 @@ export function BillReceiptDialog({ bill, shopName, gstin, onClose }: BillReceip
           {items.map((item, idx) => {
             const lineTotal = item.line_total ?? item.quantity * item.unit_price
             return (
-              <div key={idx} className="flex items-center justify-between py-1.5">
-                <div>
-                  <div className="font-bold">{item.name || item.product_name || 'Item'}</div>
-                  <div className="text-[11px] text-[var(--ss-muted)]">
-                    {item.quantity} × {formatINR(item.unit_price)}
+              <div key={idx} className="flex items-center justify-between gap-2 py-1.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <ProductAvatar
+                    name={item.name || item.product_name}
+                    category={item.category}
+                    iconKey={item.icon_key}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate font-bold">{item.name || item.product_name || 'Item'}</div>
+                    <div className="text-[11px] text-[var(--ss-muted)]">
+                      {item.quantity} × {formatINR(item.unit_price)}
+                    </div>
                   </div>
                 </div>
-                <div className="font-bold">{formatINR(lineTotal)}</div>
+                <div className="shrink-0 font-bold">{formatINR(lineTotal)}</div>
               </div>
             )
           })}

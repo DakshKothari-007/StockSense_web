@@ -1,23 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, HelpCircle, RefreshCw, Sparkles, X } from 'lucide-react'
+import { RefreshCw, Sparkles } from 'lucide-react'
 import { BoldButton, BoldCard, SkeletonTable, StatusBadge, useToast } from '../../components'
 import { AiExplainDialog } from '../../components/AiExplainDialog'
+import { ProductAvatar } from '../../components/ProductAvatar'
+import { RecommendationCard } from '../../components/RecommendationCard'
 import { insightsService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
+import { fetchProductIconMap, type ProductIconMeta } from '../../utils/productIconLookup'
 
 interface SlowMovingItem {
-  id: number
+  product_id: number
   name: string
   sku: string
+  category?: string
+  icon_key?: string | null
   current_stock: number
-  sold_last_30_days: number
+  units_sold_30_days: number
   selling_price: number
-  cash_tied_up_at_cost?: number
+  tied_up_capital?: number
   clearance_suggestion?: {
     suggested_price?: number
-    discount_percent?: number
+    discount_pct?: number
   }
 }
 
@@ -26,6 +31,7 @@ export function SlowMovingPage() {
   const { showToast } = useToast()
 
   const [items, setItems] = useState<SlowMovingItem[]>([])
+  const [iconMap, setIconMap] = useState<Record<number, ProductIconMeta>>({})
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -36,9 +42,13 @@ export function SlowMovingPage() {
     setLoading(true)
     setErrorMessage(null)
     try {
-      const res = await insightsService.getSlowMoving()
+      const [res, icons] = await Promise.all([
+        insightsService.getSlowMoving(),
+        fetchProductIconMap(),
+      ])
       const d = res.data as { items?: SlowMovingItem[] } | undefined
       setItems(d?.items ?? [])
+      setIconMap(icons)
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load slow-moving stock.').message)
     } finally {
@@ -51,14 +61,14 @@ export function SlowMovingPage() {
   }, [loadItems])
 
   const handleRespond = async (item: SlowMovingItem, action: 'accepted' | 'dismissed') => {
-    setBusyId(item.id)
+    setBusyId(item.product_id)
     try {
       await insightsService.respond({
         recommendation_type: 'slow_moving',
         action,
-        product_id_1: item.id,
+        product_id_1: item.product_id,
       })
-      setItems((prev) => prev.filter((i) => i.id !== item.id))
+      setItems((prev) => prev.filter((i) => i.product_id !== item.product_id))
       if (action === 'accepted') {
         setAcceptedItem(item)
       } else {
@@ -77,12 +87,12 @@ export function SlowMovingPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-2 pr-1">
       <BoldCard className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">Slow-Moving Clearance</h2>
+          <h2 className="text-xl font-bold tracking-tight">Slow-Moving &amp; Dead Stock</h2>
           <p className="text-xs text-[var(--ss-muted)]">
-            Free up cash tied in slow-selling products with suggested clearance discounts.
+            Accepting records your decision. Applying a suggested price opens Edit Product without auto-saving.
           </p>
         </div>
         <BoldButton size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadItems}>
@@ -91,26 +101,24 @@ export function SlowMovingPage() {
       </BoldCard>
 
       {acceptedItem && (
-        <BoldCard tone="yellow" className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <BoldCard tone="yellow" className="flex flex-col justify-between gap-3 text-[#0B1230] sm:flex-row sm:items-center">
           <div>
-            <div className="flex items-center gap-1.5 text-sm font-bold text-[#0B1230]">
+            <div className="flex items-center gap-1.5 text-sm font-bold">
               <Sparkles className="h-4 w-4" />
-              <span>Recommendation Accepted: {acceptedItem.name}</span>
+              <span>Clearance accepted for {acceptedItem.name}</span>
             </div>
             <p className="text-xs text-[#0B1230]/80">
-              {acceptedItem.clearance_suggestion?.suggested_price
-                ? `Suggested clearance price: ${formatINR(acceptedItem.clearance_suggestion.suggested_price)}`
-                : 'Review product pricing in Edit Product.'}
+              Suggested price: {formatINR(acceptedItem.clearance_suggestion?.suggested_price ?? acceptedItem.selling_price)}
             </p>
           </div>
           <div className="flex gap-2">
-            {acceptedItem.clearance_suggestion?.suggested_price && (
+            {acceptedItem.clearance_suggestion?.suggested_price != null && (
               <BoldButton
                 size="sm"
                 variant="brand"
                 onClick={() =>
                   navigate(
-                    `/inventory/${acceptedItem.id}/edit?suggestedPrice=${acceptedItem.clearance_suggestion?.suggested_price}`
+                    `/inventory/${acceptedItem.product_id}/edit?suggestedPrice=${acceptedItem.clearance_suggestion?.suggested_price}`
                   )
                 }
               >
@@ -135,53 +143,44 @@ export function SlowMovingPage() {
         </BoldCard>
       ) : items.length === 0 ? (
         <BoldCard className="py-10 text-center text-sm text-[var(--ss-muted)]">
-          No slow-moving stock recommendations right now.
+          No slow-moving stock alerts right now.
         </BoldCard>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 pb-1 pr-1">
           {items.map((item) => {
             const suggested = item.clearance_suggestion?.suggested_price
-            return (
-              <BoldCard key={item.id} className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold">{item.name}</span>
-                    <StatusBadge label={`${item.current_stock} in stock`} tone="low_stock" />
-                  </div>
-                  <div className="text-xs text-[var(--ss-muted)]">
-                    Sold {item.sold_last_30_days} in 30d · Current: {formatINR(item.selling_price)}
-                    {suggested ? ` · Suggested: ${formatINR(suggested)}` : ''}
-                  </div>
-                </div>
+            const discountPct = item.clearance_suggestion?.discount_pct
+            const iconKey = item.icon_key ?? iconMap[item.product_id]?.icon_key
+            const cat = item.category ?? iconMap[item.product_id]?.category
 
-                <div className="flex flex-wrap gap-2">
-                  <BoldButton
-                    size="sm"
-                    variant="secondary"
-                    leftIcon={<HelpCircle className="h-3.5 w-3.5" />}
-                    onClick={() => setExplainId(item.id)}
-                  >
-                    Why?
-                  </BoldButton>
-                  <BoldButton
-                    size="sm"
-                    variant="secondary"
-                    disabled={busyId === item.id}
-                    leftIcon={<X className="h-3.5 w-3.5" />}
-                    onClick={() => handleRespond(item, 'dismissed')}
-                  >
-                    Dismiss
-                  </BoldButton>
-                  <BoldButton
-                    size="sm"
-                    loading={busyId === item.id}
-                    leftIcon={<Check className="h-3.5 w-3.5" />}
-                    onClick={() => handleRespond(item, 'accepted')}
-                  >
-                    Accept
-                  </BoldButton>
-                </div>
-              </BoldCard>
+            return (
+              <RecommendationCard
+                key={item.product_id}
+                acceptLabel="Accept"
+                busy={busyId === item.product_id}
+                onAccept={() => handleRespond(item, 'accepted')}
+                onWhy={() => setExplainId(item.product_id)}
+                onDismiss={() => handleRespond(item, 'dismissed')}
+                icons={<ProductAvatar name={item.name} category={cat} iconKey={iconKey} size="md" />}
+                badge={
+                  <StatusBadge
+                    label={item.units_sold_30_days === 0 ? 'DEAD STOCK' : 'SLOW MOVING'}
+                    tone={item.units_sold_30_days === 0 ? 'out_of_stock' : 'low_stock'}
+                  />
+                }
+                metric={item.tied_up_capital != null ? `Tied capital: ${formatINR(item.tied_up_capital)}` : undefined}
+                title={<div className="text-balance">{item.name}</div>}
+                details={
+                  <>
+                    Stock: {item.current_stock} · 30d sold: {item.units_sold_30_days} · Price: {formatINR(item.selling_price)}
+                    {suggested != null && (
+                      <span className="ml-1.5 font-semibold text-[var(--ss-blue)]">
+                        → Suggested: {formatINR(suggested)} {discountPct ? `(${discountPct}% off)` : ''}
+                      </span>
+                    )}
+                  </>
+                }
+              />
             )
           })}
         </div>

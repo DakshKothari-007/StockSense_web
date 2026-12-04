@@ -48,7 +48,13 @@ export function SettingsPage() {
           slow_moving_threshold_days?: number
         }
       }
-      if (d.appearance?.theme_mode) setThemeMode(d.appearance.theme_mode)
+      const hasLocalTheme = (() => {
+        const saved = localStorage.getItem('stocksense_theme_mode')
+        return saved === 'LIGHT' || saved === 'DARK' || saved === 'SYSTEM'
+      })()
+      if (!hasLocalTheme && d.appearance?.theme_mode) {
+        setThemeMode(d.appearance.theme_mode)
+      }
       if (d.notifications) {
         setLowStockAlerts(Boolean(d.notifications.low_stock_alerts))
         setAiRecommendations(Boolean(d.notifications.ai_recommendations))
@@ -98,10 +104,19 @@ export function SettingsPage() {
     }
   }
 
+  const handleThemeSelect = (mode: ThemeMode) => {
+    setThemeMode(mode)
+    settingsService.updateSettings({ theme_mode: mode }).catch(() => {
+      // Local storage preference already updated
+    })
+  }
+
   const handleReset = async () => {
     setSaving(true)
     try {
-      await settingsService.resetDefaults()
+      const res = await settingsService.resetDefaults()
+      const d = res.data as { appearance?: { theme_mode?: ThemeMode } } | undefined
+      if (d?.appearance?.theme_mode) setThemeMode(d.appearance.theme_mode)
       await loadSettings()
       showToast({ type: 'info', title: 'Settings reset to defaults' })
     } catch (err) {
@@ -153,7 +168,7 @@ export function SettingsPage() {
         <h3 className="text-base font-bold">Appearance</h3>
         <div className="flex flex-wrap gap-2">
           {(['LIGHT', 'DARK', 'SYSTEM'] as const).map((m) => (
-            <BoldChip key={m} label={m} selected={themeMode === m} onClick={() => setThemeMode(m)} />
+            <BoldChip key={m} label={m} selected={themeMode === m} onClick={() => handleThemeSelect(m)} />
           ))}
         </div>
       </BoldCard>
@@ -235,6 +250,10 @@ export function SettingsPage() {
             </div>
             <span className="text-xs font-bold text-[var(--ss-blue)]">Open ↗</span>
           </a>
+
+          <div className="flex items-center justify-between gap-3 py-2.5 text-xs text-[var(--ss-muted)]">
+            <span className="font-semibold">Icons: Google Noto Emoji, Apache 2.0</span>
+          </div>
         </div>
       </BoldCard>
     </div>

@@ -119,7 +119,7 @@ export function AddProductToBillPage() {
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <ProductAvatar name={product.name} category={product.category} size="sm" />
+                  <ProductAvatar name={product.name} category={product.category} iconKey={product.icon_key} size="sm" />
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold">{product.name}</div>
                     <div className="text-xs text-[var(--ss-muted)]">

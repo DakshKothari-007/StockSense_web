@@ -134,7 +134,7 @@ export function RecordSalePage() {
               {items.map((item) => (
                 <BoldCard key={item.productId} className="flex items-center justify-between gap-3 p-4">
                   <div className="flex min-w-0 items-center gap-3">
-                    <ProductAvatar name={item.name} category={item.category} size="sm" />
+                    <ProductAvatar name={item.name} category={item.category} iconKey={item.iconKey} size="sm" />
                     <div className="min-w-0">
                       <div className="truncate text-sm font-bold">{item.name}</div>
                       <div className="text-xs text-[var(--ss-muted)]">

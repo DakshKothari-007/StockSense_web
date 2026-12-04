@@ -1,8 +1,9 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Menu, Monitor, Moon, Plus, Sun, User } from 'lucide-react'
 import { BoldButton } from '../components/BoldButton'
+import { settingsService } from '../services'
 import { useAuth } from '../store/AuthContext'
-import { useTheme } from '../store/ThemeContext'
+import { useTheme, type ThemeMode } from '../store/ThemeContext'
 import { buildAvatarUrl } from '../utils/avatarUrl'
 
 interface NavbarProps {
@@ -37,9 +38,20 @@ const ROUTE_TITLES: { match: (path: string) => boolean; title: string }[] = [
 export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { themeMode, cycleThemeMode } = useTheme()
+  const { themeMode, setThemeMode } = useTheme()
   const { user } = useAuth()
   const avatarUrl = buildAvatarUrl(user?.avatar)
+
+  const handleCycleTheme = () => {
+    const order: ThemeMode[] = ['LIGHT', 'DARK', 'SYSTEM']
+    const next = order[(order.indexOf(themeMode) + 1) % order.length]
+    setThemeMode(next)
+    if (user) {
+      settingsService.updateSettings({ theme_mode: next }).catch(() => {
+        // Local storage preference already updated
+      })
+    }
+  }
 
   const pageTitle =
     ROUTE_TITLES.find((item) => item.match(pathname))?.title || 'StockSense'
@@ -76,7 +88,7 @@ export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
 
           <button
             type="button"
-            onClick={cycleThemeMode}
+            onClick={handleCycleTheme}
             title={`Theme: ${themeMode}`}
             aria-label={`Switch theme (current: ${themeMode})`}
             className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40"

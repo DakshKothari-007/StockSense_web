@@ -7,6 +7,7 @@ export interface BillCartItem {
   name: string
   sku: string
   category: string
+  iconKey?: string | null
   unitPrice: number
   availableStock: number
   quantity: number
@@ -104,6 +105,7 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
               name: product.name,
               sku: product.sku,
               category: product.category || 'General',
+              iconKey: product.icon_key ?? null,
               unitPrice,
               availableStock: stock,
               quantity: 1,

@@ -1,21 +1,43 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, HelpCircle, RefreshCw, Tag, X } from 'lucide-react'
+import { RefreshCw, Tag } from 'lucide-react'
 import { BoldButton, BoldCard, SkeletonTable, StatusBadge, useToast } from '../../components'
 import { AiExplainDialog } from '../../components/AiExplainDialog'
+import { ProductAvatar } from '../../components/ProductAvatar'
+import { RecommendationCard } from '../../components/RecommendationCard'
 import { insightsService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
+import { fetchProductIconMap, type ProductIconMeta } from '../../utils/productIconLookup'
+
+interface PairProductRef {
+  product_id: number
+  name: string
+  sku?: string
+  category?: string
+  icon_key?: string | null
+  price?: number
+}
 
 interface ProductPairItem {
-  product_id_1: number
-  product_id_2: number
-  product_1_name: string
-  product_2_name: string
-  combined_price: number
-  suggested_offer_price?: number
-  co_occurrence_count?: number
-  lift?: number
+  pair_id: string
+  product_1: PairProductRef
+  product_2: PairProductRef
+  metrics?: {
+    bills_together?: number
+    total_store_bills?: number
+    support?: number
+    lift?: number
+  }
+  suggested_action?: {
+    bundle_discount_pct?: number
+    combined_regular_price?: number
+    bundle_price?: number
+  }
+}
+
+function formatPriceCompact(value: number): string {
+  return formatINR(value, !Number.isInteger(Number(value)))
 }
 
 export function ProductPairsPage() {
@@ -23,6 +45,7 @@ export function ProductPairsPage() {
   const { showToast } = useToast()
 
   const [pairs, setPairs] = useState<ProductPairItem[]>([])
+  const [iconMap, setIconMap] = useState<Record<number, ProductIconMeta>>({})
   const [loading, setLoading] = useState(true)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [acceptedPairLabel, setAcceptedPairLabel] = useState<string | null>(null)
@@ -33,9 +56,13 @@ export function ProductPairsPage() {
     setLoading(true)
     setErrorMessage(null)
     try {
-      const res = await insightsService.getProductPairs({ limit: 'all' })
+      const [res, icons] = await Promise.all([
+        insightsService.getProductPairs(),
+        fetchProductIconMap(),
+      ])
       const d = res.data as { pairs?: ProductPairItem[]; items?: ProductPairItem[] } | undefined
-      setPairs(d?.pairs ?? d?.items ?? [])
+      setPairs((d?.items ?? d?.pairs ?? []).slice(0, 5))
+      setIconMap(icons)
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load product pairs.').message)
     } finally {
@@ -48,25 +75,28 @@ export function ProductPairsPage() {
   }, [loadPairs])
 
   const handleRespond = async (pair: ProductPairItem, action: 'accepted' | 'dismissed') => {
-    const key = `${pair.product_id_1}-${pair.product_id_2}`
+    const p1 = pair.product_1.product_id
+    const p2 = pair.product_2.product_id
+    const key = `${p1}-${p2}`
     setBusyKey(key)
     try {
       await insightsService.respond({
         recommendation_type: 'product_pair',
         action,
-        product_id_1: pair.product_id_1,
-        product_id_2: pair.product_id_2,
+        product_id_1: p1,
+        product_id_2: p2,
       })
       setPairs((prev) =>
-        prev.filter((p) => !(p.product_id_1 === pair.product_id_1 && p.product_id_2 === pair.product_id_2))
+        prev.filter((p) => !(p.product_1.product_id === p1 && p.product_2.product_id === p2))
       )
+      const pairLabel = `${pair.product_1.name} + ${pair.product_2.name}`
       if (action === 'accepted') {
-        setAcceptedPairLabel(`${pair.product_1_name} + ${pair.product_2_name}`)
+        setAcceptedPairLabel(pairLabel)
       }
       showToast({
         type: action === 'accepted' ? 'success' : 'info',
         title: action === 'accepted' ? 'Bundle offer created' : 'Pair dismissed',
-        message: `${pair.product_1_name} + ${pair.product_2_name}`,
+        message: pairLabel,
       })
       await loadPairs()
     } catch (err) {
@@ -81,12 +111,12 @@ export function ProductPairsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-2 pr-1">
       <BoldCard className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">Better Together (Product Pairs)</h2>
+          <h2 className="text-xl font-bold tracking-tight">Better Together (Top Bundles)</h2>
           <p className="text-xs text-[var(--ss-muted)]">
-            Accepting a pair creates an active 10%-off Bundle Offer automatically applied in Record Sale.
+            Showing up to the top 5 bundle opportunities. Accepting creates an active 10%-off Bundle Offer.
           </p>
         </div>
         <div className="flex gap-2">
@@ -137,59 +167,72 @@ export function ProductPairsPage() {
           No new product-pair recommendations right now.
         </BoldCard>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 pb-1 pr-1">
           {pairs.map((pair) => {
-            const key = `${pair.product_id_1}-${pair.product_id_2}`
-            return (
-              <BoldCard key={key} className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge label="FREQUENTLY BOUGHT TOGETHER" tone="placed" />
-                    {pair.co_occurrence_count != null && (
-                      <span className="text-xs font-semibold text-[var(--ss-muted)]">
-                        {pair.co_occurrence_count} bills together
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-base font-bold">
-                    {pair.product_1_name} + {pair.product_2_name}
-                  </div>
-                  <div className="text-xs text-[var(--ss-muted)]">
-                    Combined: {formatINR(pair.combined_price)}
-                    {pair.suggested_offer_price != null
-                      ? ` · Bundle offer: ${formatINR(pair.suggested_offer_price)}`
-                      : ''}
-                  </div>
-                </div>
+            const p1 = pair.product_1.product_id
+            const p2 = pair.product_2.product_id
+            const key = `${p1}-${p2}`
+            const icon1 = pair.product_1.icon_key ?? iconMap[p1]?.icon_key
+            const icon2 = pair.product_2.icon_key ?? iconMap[p2]?.icon_key
+            const cat1 = pair.product_1.category ?? iconMap[p1]?.category
+            const cat2 = pair.product_2.category ?? iconMap[p2]?.category
 
-                <div className="flex flex-wrap gap-2">
-                  <BoldButton
-                    size="sm"
-                    variant="secondary"
-                    leftIcon={<HelpCircle className="h-3.5 w-3.5" />}
-                    onClick={() => setExplainId(pair.product_id_1)}
-                  >
-                    Why?
-                  </BoldButton>
-                  <BoldButton
-                    size="sm"
-                    variant="secondary"
-                    disabled={busyKey === key}
-                    leftIcon={<X className="h-3.5 w-3.5" />}
-                    onClick={() => handleRespond(pair, 'dismissed')}
-                  >
-                    Dismiss
-                  </BoldButton>
-                  <BoldButton
-                    size="sm"
-                    loading={busyKey === key}
-                    leftIcon={<Check className="h-3.5 w-3.5" />}
-                    onClick={() => handleRespond(pair, 'accepted')}
-                  >
-                    Accept Bundle
-                  </BoldButton>
-                </div>
-              </BoldCard>
+            const billsTogether = pair.metrics?.bills_together
+            const totalBills = pair.metrics?.total_store_bills
+            const supportPct =
+              pair.metrics?.support != null
+                ? Math.trunc(pair.metrics.support * 100)
+                : billsTogether != null && totalBills
+                  ? Math.trunc((billsTogether / totalBills) * 100)
+                  : null
+
+            const combined =
+              pair.suggested_action?.combined_regular_price ??
+              (pair.product_1.price ?? 0) + (pair.product_2.price ?? 0)
+            const bundlePrice = pair.suggested_action?.bundle_price
+            const savings = bundlePrice != null ? Math.max(0, combined - bundlePrice) : null
+
+            return (
+              <RecommendationCard
+                key={key}
+                acceptLabel="Accept Bundle"
+                busy={busyKey === key}
+                onAccept={() => handleRespond(pair, 'accepted')}
+                onWhy={() => setExplainId(p1)}
+                onDismiss={() => handleRespond(pair, 'dismissed')}
+                icons={
+                  <div className="flex items-center gap-1.5">
+                    <ProductAvatar name={pair.product_1.name} category={cat1} iconKey={icon1} size="md" />
+                    <span className="text-xs font-black text-[var(--ss-muted)]">+</span>
+                    <ProductAvatar name={pair.product_2.name} category={cat2} iconKey={icon2} size="md" />
+                  </div>
+                }
+                badge={<StatusBadge label="FREQUENTLY BOUGHT TOGETHER" tone="placed" />}
+                metric={
+                  billsTogether != null
+                    ? `Bought together in ${billsTogether} bills${supportPct != null ? ` (${supportPct}% of bills)` : ''}`
+                    : undefined
+                }
+                title={
+                  <div className="text-balance">
+                    <div>{pair.product_1.name}</div>
+                    <div>+ {pair.product_2.name}</div>
+                  </div>
+                }
+                details={
+                  <>
+                    Combined {formatPriceCompact(combined)}
+                    {bundlePrice != null && (
+                      <>
+                        {' '}
+                        · Bundle offer{' '}
+                        <span className="font-bold text-[var(--ss-ink)]">{formatPriceCompact(bundlePrice)}</span>
+                        {savings != null ? ` (save ${formatPriceCompact(savings)})` : ''}
+                      </>
+                    )}
+                  </>
+                }
+              />
             )
           })}
         </div>

@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp, Info, RefreshCw, Tag } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, EmptyState, PageHeader, SkeletonTable, StatusBadge, useToast } from '../../components'
+import { ProductAvatar } from '../../components/ProductAvatar'
 import { offersService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
 
+interface OfferProductRef {
+  product_id: number
+  name: string
+  sku?: string
+  category?: string
+  icon_key?: string | null
+}
+
 interface BundleOffer {
   id: number
-  product_1_name: string
-  product_2_name: string
+  product_1: OfferProductRef
+  product_2: OfferProductRef
   combined_price: number
   offer_price: number
+  savings?: number
   status: 'active' | 'ended' | string
   created_at: string
   ended_at?: string | null
@@ -79,11 +89,10 @@ export function OffersPage() {
         }
       />
 
-      {/* Counter note matching Android OffersScreen.kt */}
       <BoldCard tone="blue" className="flex items-start gap-2.5 p-3.5 text-xs text-[#0B1230]">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <span className="font-semibold">
-          Offers are a reminder for your counter. Prices in Record Sale do not change automatically.
+          When both products are in a bill, the offer is applied automatically. You can remove it on that bill.
         </span>
       </BoldCard>
 
@@ -106,21 +115,36 @@ export function OffersPage() {
           ) : (
             <div className="space-y-3">
               {activeOffers.map((offer) => {
-                const savings = Math.max(0, Number(offer.combined_price) - Number(offer.offer_price))
+                const savings = offer.savings ?? Math.max(0, Number(offer.combined_price) - Number(offer.offer_price))
                 return (
                   <BoldCard key={offer.id} className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Tag className="h-4 w-4 text-[var(--ss-blue)]" />
-                        <span className="font-bold">
-                          {offer.product_1_name} + {offer.product_2_name}
-                        </span>
-                        <StatusBadge label="active" tone="active" />
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex shrink-0 -space-x-2">
+                        <ProductAvatar
+                          name={offer.product_1?.name}
+                          category={offer.product_1?.category}
+                          iconKey={offer.product_1?.icon_key}
+                          size="sm"
+                        />
+                        <ProductAvatar
+                          name={offer.product_2?.name}
+                          category={offer.product_2?.category}
+                          iconKey={offer.product_2?.icon_key}
+                          size="sm"
+                        />
                       </div>
-                      <div className="text-xs text-[var(--ss-muted)]">
-                        Offer price: <span className="font-bold text-[var(--ss-ink)]">{formatINR(offer.offer_price)}</span> · Savings:{' '}
-                        <span className="font-bold text-[var(--ss-blue)]">{formatINR(savings)}</span> · Created{' '}
-                        {formatDateTime(offer.created_at)}
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold">
+                            {offer.product_1?.name} + {offer.product_2?.name}
+                          </span>
+                          <StatusBadge label="active" tone="active" />
+                        </div>
+                        <div className="text-xs text-[var(--ss-muted)]">
+                          Offer price: <span className="font-bold text-[var(--ss-ink)]">{formatINR(offer.offer_price)}</span> · Savings:{' '}
+                          <span className="font-bold text-[var(--ss-blue)]">{formatINR(savings)}</span> · Created{' '}
+                          {formatDateTime(offer.created_at)}
+                        </div>
                       </div>
                     </div>
 
@@ -147,13 +171,29 @@ export function OffersPage() {
               {showEnded && (
                 <div className="space-y-2.5">
                   {endedOffers.map((offer) => {
-                    const savings = Math.max(0, Number(offer.combined_price) - Number(offer.offer_price))
+                    const savings = offer.savings ?? Math.max(0, Number(offer.combined_price) - Number(offer.offer_price))
                     return (
                       <BoldCard key={offer.id} className="opacity-75">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold">
-                            {offer.product_1_name} + {offer.product_2_name}
-                          </span>
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex shrink-0 -space-x-2">
+                              <ProductAvatar
+                                name={offer.product_1?.name}
+                                category={offer.product_1?.category}
+                                iconKey={offer.product_1?.icon_key}
+                                size="sm"
+                              />
+                              <ProductAvatar
+                                name={offer.product_2?.name}
+                                category={offer.product_2?.category}
+                                iconKey={offer.product_2?.icon_key}
+                                size="sm"
+                              />
+                            </div>
+                            <span className="font-bold">
+                              {offer.product_1?.name} + {offer.product_2?.name}
+                            </span>
+                          </div>
                           <StatusBadge label="ended" tone="ended" />
                         </div>
                         <div className="mt-1 text-xs text-[var(--ss-muted)]">
@@ -176,7 +216,7 @@ export function OffersPage() {
         title="End offer?"
         description={
           offerToEnd
-            ? `End "${offerToEnd.product_1_name} + ${offerToEnd.product_2_name}"? It will no longer apply to new bills.`
+            ? `End "${offerToEnd.product_1?.name} + ${offerToEnd.product_2?.name}"? It will no longer apply to new bills.`
             : undefined
         }
         footer={
