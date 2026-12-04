@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Sparkles } from 'lucide-react'
+import { ArrowLeft, ScanBarcode, Sparkles } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, BoldInput, BoldSelect, BoldTextarea, SkeletonCard, useToast } from '../../components'
+import { BarcodeScannerDialog } from '../../components/BarcodeScannerDialog'
 import { inventoryService } from '../../services'
-import type { ProductDetailData } from '../../types/inventory'
+import type { InventoryProduct, ProductDetailData } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
+import { findProductsByExactSku } from '../../utils/barcodeSku'
 
 const CATEGORIES = ['General', 'Dairy', 'Beverages', 'Snacks', 'Groceries', 'Personal Care', 'Pharmacy', 'Kitchen']
 const ICON_KEYS = ['dairy', 'beverage', 'snacks', 'produce', 'groceries', 'personal_care', 'pharmacy', 'kitchen']
@@ -14,6 +16,7 @@ export function ProductFormPage() {
   const isEdit = Boolean(id)
   const [searchParams] = useSearchParams()
   const suggestedPrice = searchParams.get('suggestedPrice')
+  const prefilledSku = searchParams.get('sku') || ''
 
   const navigate = useNavigate()
   const { showToast } = useToast()
@@ -21,9 +24,11 @@ export function ProductFormPage() {
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [duplicateProduct, setDuplicateProduct] = useState<InventoryProduct | null>(null)
 
   const [name, setName] = useState('')
-  const [sku, setSku] = useState('')
+  const [sku, setSku] = useState(prefilledSku)
   const [category, setCategory] = useState('General')
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState(suggestedPrice || '')
@@ -178,6 +183,21 @@ export function ProductFormPage() {
           </div>
         )}
 
+        {duplicateProduct && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] bg-[#FFD6A5] px-3.5 py-2.5 text-xs font-bold text-[#0B1230]">
+            <span>
+              A product with this barcode already exists ({duplicateProduct.name}).
+            </span>
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate(`/inventory/${duplicateProduct.id}/edit`)}
+            >
+              Open existing product
+            </BoldButton>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <BoldInput
             label="Product Name"
@@ -192,7 +212,21 @@ export function ProductFormPage() {
               label="SKU / Barcode"
               placeholder="Auto-generated if empty"
               value={sku}
-              onChange={(e) => setSku(e.target.value)}
+              onChange={(e) => {
+                setSku(e.target.value)
+                setDuplicateProduct(null)
+              }}
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => setScannerOpen(true)}
+                  aria-label="Scan barcode"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border-2 border-[var(--ss-border)] bg-[#FFC93C] px-2.5 py-1 text-xs font-bold text-[#0B1230] hover:brightness-95"
+                >
+                  <ScanBarcode className="h-3.5 w-3.5" />
+                  <span>Scan</span>
+                </button>
+              }
             />
             <BoldSelect
               label="Category"
@@ -293,6 +327,27 @@ export function ProductFormPage() {
           </div>
         </form>
       </BoldCard>
+
+      <BarcodeScannerDialog
+        open={scannerOpen}
+        title="Scan SKU / Barcode"
+        onScan={async (code) => {
+          const clean = code.trim()
+          setSku(clean)
+          setDuplicateProduct(null)
+          try {
+            const matches = await findProductsByExactSku(clean)
+            const currentId = isEdit && id ? Number(id) : null
+            const existing = matches.find((p) => Number(p.id) !== currentId) ?? null
+            if (existing) {
+              setDuplicateProduct(existing)
+            }
+          } catch {
+            // Keep scanned SKU even if duplicate lookup fails
+          }
+        }}
+        onClose={() => setScannerOpen(false)}
+      />
     </div>
   )
 }

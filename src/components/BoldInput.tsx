@@ -9,6 +9,7 @@ interface BaseFieldProps {
 interface BoldInputProps extends InputHTMLAttributes<HTMLInputElement>, BaseFieldProps {
   leftIcon?: ReactNode
   rightElement?: ReactNode
+  ref?: React.Ref<HTMLInputElement>
 }
 
 export function BoldInput({
@@ -19,6 +20,7 @@ export function BoldInput({
   rightElement,
   className = '',
   id,
+  ref,
   ...props
 }: BoldInputProps) {
   const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined)
@@ -40,6 +42,7 @@ export function BoldInput({
       >
         {leftIcon && <span className="shrink-0 text-[var(--ss-muted)]">{leftIcon}</span>}
         <input
+          ref={ref}
           id={inputId}
           className={`min-h-11 w-full bg-transparent py-2 text-sm font-medium text-[var(--ss-ink)] placeholder:text-[var(--ss-muted)]/75 focus:outline-none ${className}`}
           {...props}

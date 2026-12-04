@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, Search } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Plus, ScanBarcode, Search, X } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, BoldInput, SkeletonTable, StatusBadge } from '../../components'
+import { BarcodeScannerDialog, type ScannerStatusBanner } from '../../components/BarcodeScannerDialog'
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { useDebounce } from '../../hooks/useDebounce'
 import { inventoryService } from '../../services'
 import { useRecordSale } from '../../store/RecordSaleContext'
 import type { InventoryProduct } from '../../types/inventory'
+import { findProductsByExactSku, isExactSkuMatch } from '../../utils/barcodeSku'
 import { formatINR } from '../../utils/formatters'
 
 const FILTERS = [
@@ -17,13 +19,24 @@ const FILTERS = [
 
 export function AddProductToBillPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const initialQuery = searchParams.get('q') || ''
+  const isMultiInitial = searchParams.get('multi') === '1'
+
   const { items: billItems, addProductToBill } = useRecordSale()
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialQuery)
   const debouncedSearch = useDebounce(search, 300)
   const [selectedFilter, setSelectedFilter] = useState('0')
   const [products, setProducts] = useState<InventoryProduct[]>([])
   const [loading, setLoading] = useState(true)
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [scanBanner, setScanBanner] = useState<ScannerStatusBanner | null>(() =>
+    isMultiInitial && initialQuery
+      ? { message: 'Multiple products match this barcode. Pick one below.', tone: 'warning' }
+      : null
+  )
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   const fetchProducts = useCallback(async () => {
     setLoading(true)
@@ -33,25 +46,22 @@ export function AddProductToBillPage() {
         filter: selectedFilter === '1' ? 'low_stock' : undefined,
       })
       const d = res.data as { products?: InventoryProduct[] } | undefined
-      setProducts(d?.products ?? [])
+      const list = d?.products ?? []
+      if (isMultiInitial && debouncedSearch.trim() === initialQuery.trim()) {
+        setProducts(list.filter((p) => isExactSkuMatch(p.sku, initialQuery)))
+      } else {
+        setProducts(list)
+      }
     } catch {
       setProducts([])
     } finally {
       setLoading(false)
     }
-  }, [debouncedSearch, selectedFilter])
+  }, [debouncedSearch, selectedFilter, isMultiInitial, initialQuery])
 
   useEffect(() => {
     fetchProducts()
   }, [fetchProducts])
-
-  // Clear search and filter state when leaving
-  useEffect(() => {
-    return () => {
-      setSearch('')
-      setSelectedFilter('0')
-    }
-  }, [])
 
   const totalUnitsInBill = billItems.reduce((acc, i) => acc + i.quantity, 0)
 
@@ -59,6 +69,74 @@ export function AddProductToBillPage() {
     setSearch('')
     setSelectedFilter('0')
     navigate('/sales/record')
+  }
+
+  const handleBarcodeLookup = async (rawCode: string, fromCamera: boolean) => {
+    const code = rawCode.trim()
+    if (!code) return
+    try {
+      const exactMatches = await findProductsByExactSku(code)
+      if (exactMatches.length === 0) {
+        if (!fromCamera && !/^\d{5,18}$/.test(code)) {
+          return
+        }
+        setScanBanner({
+          message: 'No product with this barcode.',
+          tone: 'warning',
+          actionLabel: 'Add product',
+          onAction: () => {
+            setScannerOpen(false)
+            navigate(`/inventory/add?sku=${encodeURIComponent(code)}`)
+          },
+        })
+        return
+      }
+
+      if (exactMatches.length > 1) {
+        setScannerOpen(false)
+        setSearch(code)
+        setProducts(exactMatches)
+        setScanBanner({
+          message: 'Multiple products match this barcode. Pick one below.',
+          tone: 'warning',
+        })
+        return
+      }
+
+      const product = exactMatches[0]
+      const pid = Number(product.id)
+      const stock = product.raw_units ?? (Number(product.units) || 0)
+      const name = product.name || 'Product'
+      const existingQty = billItems.find((i) => i.productId === pid)?.quantity ?? 0
+
+      if (stock <= 0) {
+        setScanBanner({ message: `${name} is out of stock.`, tone: 'error' })
+        return
+      }
+      if (existingQty >= stock) {
+        setScanBanner({ message: `Only ${stock} in stock for ${name}.`, tone: 'warning' })
+        return
+      }
+
+      addProductToBill(product)
+      setScanBanner({ message: `Added: ${name}`, tone: 'success' })
+      if (!fromCamera) {
+        setSearch('')
+      }
+    } catch {
+      setScanBanner({ message: 'Could not look up barcode. Try again.', tone: 'error' })
+    } finally {
+      if (!fromCamera) {
+        setTimeout(() => searchInputRef.current?.focus(), 0)
+      }
+    }
+  }
+
+  const handleSearchSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (search.trim()) {
+      void handleBarcodeLookup(search, false)
+    }
   }
 
   return (
@@ -77,12 +155,72 @@ export function AddProductToBillPage() {
         </BoldButton>
       </div>
 
-      <BoldInput
-        placeholder="Search name, SKU or barcode"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        leftIcon={<Search className="h-4 w-4" />}
-      />
+      <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <BoldInput
+            ref={searchInputRef}
+            placeholder="Search name, SKU or barcode (press Enter)"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            leftIcon={<Search className="h-4 w-4" />}
+            rightElement={
+              search ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('')
+                    searchInputRef.current?.focus()
+                  }}
+                  aria-label="Clear search"
+                  className="cursor-pointer rounded p-1 text-[var(--ss-muted)] hover:text-[var(--ss-ink)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+        <BoldButton
+          type="button"
+          variant="primary"
+          leftIcon={<ScanBarcode className="h-4 w-4" />}
+          onClick={() => {
+            setScanBanner(null)
+            setScannerOpen(true)
+          }}
+        >
+          Scan
+        </BoldButton>
+      </form>
+
+      {scanBanner && !scannerOpen && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] px-3.5 py-2.5 text-xs font-bold ${
+            scanBanner.tone === 'error'
+              ? 'bg-[#E5484D] text-white'
+              : scanBanner.tone === 'warning'
+                ? 'bg-[#FFD6A5] text-[#0B1230]'
+                : 'bg-[#C9F7D5] text-[#0B1230]'
+          }`}
+        >
+          <span>{scanBanner.message}</span>
+          <div className="flex items-center gap-2">
+            {scanBanner.actionLabel && scanBanner.onAction && (
+              <BoldButton size="sm" variant="secondary" onClick={scanBanner.onAction}>
+                {scanBanner.actionLabel}
+              </BoldButton>
+            )}
+            <button
+              type="button"
+              onClick={() => setScanBanner(null)}
+              aria-label="Dismiss message"
+              className="cursor-pointer rounded p-1 hover:bg-black/10"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
@@ -119,7 +257,12 @@ export function AddProductToBillPage() {
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <ProductAvatar name={product.name} category={product.category} iconKey={product.icon_key} size="sm" />
+                  <ProductAvatar
+                    name={product.name}
+                    category={product.category}
+                    iconKey={product.icon_key}
+                    size="sm"
+                  />
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold">{product.name}</div>
                     <div className="text-xs text-[var(--ss-muted)]">
@@ -144,6 +287,15 @@ export function AddProductToBillPage() {
           })}
         </div>
       )}
+
+      <BarcodeScannerDialog
+        open={scannerOpen}
+        title="Scan product barcode"
+        keepOpenOnScan
+        statusBanner={scanBanner}
+        onScan={(code) => handleBarcodeLookup(code, true)}
+        onClose={() => setScannerOpen(false)}
+      />
     </div>
   )
 }

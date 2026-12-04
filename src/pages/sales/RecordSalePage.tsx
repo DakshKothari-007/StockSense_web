@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Minus, Plus, Search, Tag, Trash2, X } from 'lucide-react'
-import { BoldButton, BoldCard, BoldDialog, StatusBadge, useToast } from '../../components'
+import { Minus, Plus, ScanBarcode, Search, Tag, Trash2, X } from 'lucide-react'
+import { BoldButton, BoldCard, BoldDialog, BoldInput, StatusBadge, useToast } from '../../components'
+import { BarcodeScannerDialog, type ScannerStatusBanner } from '../../components/BarcodeScannerDialog'
 import { BillReceiptDialog, type ReceiptBillData } from '../../components/BillReceiptDialog'
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
 import { useRecordSale } from '../../store/RecordSaleContext'
 import { normalizeApiError } from '../../utils/apiError'
+import { findProductsByExactSku } from '../../utils/barcodeSku'
 import { formatINR } from '../../utils/formatters'
 
 export function RecordSalePage() {
@@ -21,6 +23,7 @@ export function RecordSalePage() {
     appliedOffers,
     bundleDiscount,
     netTotalAmount,
+    addProductToBill,
     incrementQuantity,
     decrementQuantity,
     removeOfferOnBill,
@@ -30,6 +33,77 @@ export function RecordSalePage() {
   const [saving, setSaving] = useState(false)
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false)
   const [receiptBill, setReceiptBill] = useState<ReceiptBillData | null>(null)
+  const [searchText, setSearchText] = useState('')
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [scanBanner, setScanBanner] = useState<(ScannerStatusBanner & { missingSku?: string }) | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+
+  const handleBarcodeLookup = async (rawCode: string, fromCamera: boolean) => {
+    const code = rawCode.trim()
+    if (!code) return
+    try {
+      const exactMatches = await findProductsByExactSku(code)
+      if (exactMatches.length === 0) {
+        if (!fromCamera && !/^\d{5,18}$/.test(code)) {
+          navigate(`/sales/add-product?q=${encodeURIComponent(code)}`)
+          return
+        }
+        setScanBanner({
+          message: 'No product with this barcode.',
+          tone: 'warning',
+          missingSku: code,
+          actionLabel: 'Add product',
+          onAction: () => {
+            setScannerOpen(false)
+            navigate(`/inventory/add?sku=${encodeURIComponent(code)}`)
+          },
+        })
+        return
+      }
+
+      if (exactMatches.length > 1) {
+        setScannerOpen(false)
+        navigate(`/sales/add-product?q=${encodeURIComponent(code)}&multi=1`)
+        return
+      }
+
+      const product = exactMatches[0]
+      const pid = Number(product.id)
+      const stock = product.raw_units ?? (Number(product.units) || 0)
+      const name = product.name || 'Product'
+      const existingQty = items.find((i) => i.productId === pid)?.quantity ?? 0
+
+      if (stock <= 0) {
+        setScanBanner({ message: `${name} is out of stock.`, tone: 'error' })
+        return
+      }
+      if (existingQty >= stock) {
+        setScanBanner({ message: `Only ${stock} in stock for ${name}.`, tone: 'warning' })
+        return
+      }
+
+      addProductToBill(product)
+      setScanBanner({ message: `Added: ${name}`, tone: 'success' })
+      if (!fromCamera) {
+        setSearchText('')
+      }
+    } catch {
+      setScanBanner({ message: 'Could not look up barcode. Try again.', tone: 'error' })
+    } finally {
+      if (!fromCamera) {
+        setTimeout(() => searchInputRef.current?.focus(), 0)
+      }
+    }
+  }
+
+  const handleSearchSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!searchText.trim()) {
+      navigate('/sales/add-product')
+      return
+    }
+    void handleBarcodeLookup(searchText, false)
+  }
 
   const subtotal = items.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0)
   const displayTotal = netTotalAmount ?? Math.max(0, subtotal - bundleDiscount)
@@ -101,15 +175,84 @@ export function RecordSalePage() {
         )}
       </BoldCard>
 
-      {/* Top Search Trigger */}
-      <button
-        type="button"
-        onClick={() => navigate('/sales/add-product')}
-        className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-4 py-3.5 text-left text-sm font-medium text-[var(--ss-muted)] shadow-[3px_3px_0px_var(--ss-shadow)] hover:bg-[var(--ss-pale-blue)]/30"
-      >
-        <Search className="h-4 w-4 text-[var(--ss-ink)]" />
-        <span>Search name, SKU or barcode</span>
-      </button>
+      {/* Top Search & Barcode Scanner */}
+      <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <BoldInput
+            ref={searchInputRef}
+            placeholder="Scan or search name, SKU or barcode (press Enter)"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            leftIcon={<Search className="h-4 w-4" />}
+            rightElement={
+              searchText ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchText('')
+                    searchInputRef.current?.focus()
+                  }}
+                  aria-label="Clear search"
+                  className="cursor-pointer rounded p-1 text-[var(--ss-muted)] hover:text-[var(--ss-ink)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+        <BoldButton
+          type="button"
+          variant="secondary"
+          leftIcon={<Search className="h-4 w-4" />}
+          onClick={() =>
+            navigate(searchText.trim() ? `/sales/add-product?q=${encodeURIComponent(searchText.trim())}` : '/sales/add-product')
+          }
+          className="hidden sm:inline-flex"
+        >
+          Browse
+        </BoldButton>
+        <BoldButton
+          type="button"
+          variant="primary"
+          leftIcon={<ScanBarcode className="h-4 w-4" />}
+          onClick={() => {
+            setScanBanner(null)
+            setScannerOpen(true)
+          }}
+        >
+          Scan
+        </BoldButton>
+      </form>
+
+      {scanBanner && !scannerOpen && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] px-3.5 py-2.5 text-xs font-bold ${
+            scanBanner.tone === 'error'
+              ? 'bg-[#E5484D] text-white'
+              : scanBanner.tone === 'warning'
+                ? 'bg-[#FFD6A5] text-[#0B1230]'
+                : 'bg-[#C9F7D5] text-[#0B1230]'
+          }`}
+        >
+          <span>{scanBanner.message}</span>
+          <div className="flex items-center gap-2">
+            {scanBanner.actionLabel && scanBanner.onAction && (
+              <BoldButton size="sm" variant="secondary" onClick={scanBanner.onAction}>
+                {scanBanner.actionLabel}
+              </BoldButton>
+            )}
+            <button
+              type="button"
+              onClick={() => setScanBanner(null)}
+              aria-label="Dismiss message"
+              className="cursor-pointer rounded p-1 hover:bg-black/10"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Bill Items */}
@@ -279,6 +422,15 @@ export function RecordSalePage() {
         shopName={user?.shop_name}
         gstin={user?.gstin}
         onClose={() => setReceiptBill(null)}
+      />
+
+      <BarcodeScannerDialog
+        open={scannerOpen}
+        title="Scan product barcode"
+        keepOpenOnScan
+        statusBanner={scanBanner}
+        onScan={(code) => handleBarcodeLookup(code, true)}
+        onClose={() => setScannerOpen(false)}
       />
     </div>
   )
