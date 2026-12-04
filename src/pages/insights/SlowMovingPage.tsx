@@ -64,6 +64,7 @@ export function SlowMovingPage() {
       } else {
         showToast({ type: 'info', title: 'Dismissed', message: item.name })
       }
+      await loadItems()
     } catch (err) {
       showToast({
         type: 'error',

@@ -25,6 +25,7 @@ export function ProductPairsPage() {
   const [pairs, setPairs] = useState<ProductPairItem[]>([])
   const [loading, setLoading] = useState(true)
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [acceptedPairLabel, setAcceptedPairLabel] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [explainId, setExplainId] = useState<number | null>(null)
 
@@ -59,11 +60,15 @@ export function ProductPairsPage() {
       setPairs((prev) =>
         prev.filter((p) => !(p.product_id_1 === pair.product_id_1 && p.product_id_2 === pair.product_id_2))
       )
+      if (action === 'accepted') {
+        setAcceptedPairLabel(`${pair.product_1_name} + ${pair.product_2_name}`)
+      }
       showToast({
         type: action === 'accepted' ? 'success' : 'info',
         title: action === 'accepted' ? 'Bundle offer created' : 'Pair dismissed',
         message: `${pair.product_1_name} + ${pair.product_2_name}`,
       })
+      await loadPairs()
     } catch (err) {
       showToast({
         type: 'error',
@@ -98,6 +103,25 @@ export function ProductPairsPage() {
           </BoldButton>
         </div>
       </BoldCard>
+
+      {acceptedPairLabel && (
+        <BoldCard tone="yellow" className="flex flex-col justify-between gap-3 text-[#0B1230] sm:flex-row sm:items-center">
+          <div>
+            <div className="text-sm font-bold">Bundle offer created: {acceptedPairLabel}</div>
+            <p className="text-xs text-[#0B1230]/80">
+              Now active in Bundle Offers and applied automatically at billing.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <BoldButton size="sm" variant="brand" onClick={() => navigate('/offers')}>
+              View offers
+            </BoldButton>
+            <BoldButton size="sm" variant="secondary" onClick={() => setAcceptedPairLabel(null)}>
+              Done
+            </BoldButton>
+          </div>
+        </BoldCard>
+      )}
 
       {loading ? (
         <SkeletonTable rows={4} />

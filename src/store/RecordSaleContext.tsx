@@ -15,6 +15,8 @@ export interface BillCartItem {
 export interface AppliedOfferItem {
   offer_id: number
   title?: string
+  product_1_name?: string
+  product_2_name?: string
   discount_amount: number
   offer_count?: number
 }
@@ -73,7 +75,10 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
       setBundleDiscount(Number(d.bundle_discount ?? 0))
       setNetTotalAmount(d.total_amount != null ? Number(d.total_amount) : null)
     } catch {
-      // Keep subtotal fallback on preview failure
+      // If preview fails, bill normally with no discount
+      setAppliedOffers([])
+      setBundleDiscount(0)
+      setNetTotalAmount(null)
     }
   }, [])
 

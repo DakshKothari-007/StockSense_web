@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Edit, PackagePlus, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, Edit, PackagePlus, RefreshCw, Tag, Trash2 } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, SkeletonCard, StatusBadge, useToast } from '../../components'
 import { ProductAvatar } from '../../components/ProductAvatar'
-import { inventoryService, salesService } from '../../services'
+import { inventoryService, offersService, salesService } from '../../services'
 import type { ProductDetailData, ProductHistoryPoint } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
@@ -15,6 +15,7 @@ export function ProductDetailPage() {
 
   const [product, setProduct] = useState<ProductDetailData | null>(null)
   const [history, setHistory] = useState<ProductHistoryPoint[]>([])
+  const [bundlePartnerName, setBundlePartnerName] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -25,15 +26,32 @@ export function ProductDetailPage() {
     setLoading(true)
     setErrorMessage(null)
     try {
-      const [detailRes, historyRes] = await Promise.all([
+      const [detailRes, historyRes, offersRes] = await Promise.all([
         inventoryService.getProductDetail({ id }),
         salesService.getProductHistory({ id }).catch(() => null),
+        offersService.list('active').catch(() => null),
       ])
       const detailData = detailRes.data as unknown as { product?: ProductDetailData } & ProductDetailData
-      setProduct(detailData.product ?? detailData)
+      const resolvedProduct = detailData.product ?? detailData
+      setProduct(resolvedProduct)
 
       const histData = historyRes?.data as { history?: ProductHistoryPoint[]; points?: ProductHistoryPoint[] } | undefined
       setHistory(histData?.history ?? histData?.points ?? [])
+
+      const offersData = offersRes?.data as {
+        offers?: { product_id_1?: number; product_id_2?: number; product_1_name?: string; product_2_name?: string }[]
+      } | undefined
+      const pidNum = Number(resolvedProduct.id)
+      const matchingOffer = (offersData?.offers ?? []).find(
+        (o) => Number(o.product_id_1) === pidNum || Number(o.product_id_2) === pidNum
+      )
+      setBundlePartnerName(
+        matchingOffer
+          ? Number(matchingOffer.product_id_1) === pidNum
+            ? matchingOffer.product_2_name || null
+            : matchingOffer.product_1_name || null
+          : null
+      )
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load product details.').message)
     } finally {
@@ -153,10 +171,22 @@ export function ProductDetailPage() {
             )}
           </div>
         </div>
-        <StatusBadge
-          label={units <= 0 ? 'Out of stock' : units <= minThreshold ? 'Low stock' : 'In stock'}
-          tone={units <= 0 ? 'out_of_stock' : units <= minThreshold ? 'low_stock' : 'in_stock'}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {bundlePartnerName && (
+            <button
+              type="button"
+              onClick={() => navigate('/offers')}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[var(--ss-border)] bg-[#FFC93C] px-3 py-1 text-xs font-bold text-[#0B1230]"
+            >
+              <Tag className="h-3.5 w-3.5" />
+              <span>In bundle offer with {bundlePartnerName}</span>
+            </button>
+          )}
+          <StatusBadge
+            label={units <= 0 ? 'Out of stock' : units <= minThreshold ? 'Low stock' : 'In stock'}
+            tone={units <= 0 ? 'out_of_stock' : units <= minThreshold ? 'low_stock' : 'in_stock'}
+          />
+        </div>
       </BoldCard>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

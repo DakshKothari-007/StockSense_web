@@ -16,9 +16,4 @@ export const settingsService = {
     const { data } = await apiClient.post<ApiResponse<Record<string, unknown>>>('settings/reset_defaults.php', {})
     return data
   },
-
-  async changePassword(payload: { current_password: string; new_password: string; confirm_password?: string }) {
-    const { data } = await apiClient.post<ApiResponse<Record<string, unknown>>>('settings/change_password.php', payload)
-    return data
-  },
 }

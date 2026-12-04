@@ -134,6 +134,16 @@ export function ProductFormPage() {
     return <SkeletonCard />
   }
 
+  const priceNumPreview = Number(price)
+  const costNumPreview = Number(costPrice)
+  const isBelowCostPrice =
+    price.trim().length > 0 &&
+    costPrice.trim().length > 0 &&
+    !Number.isNaN(priceNumPreview) &&
+    !Number.isNaN(costNumPreview) &&
+    priceNumPreview > 0 &&
+    costNumPreview > priceNumPreview
+
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <BoldButton
@@ -218,6 +228,12 @@ export function ProductFormPage() {
               onChange={(e) => setCostPrice(e.target.value)}
             />
           </div>
+
+          {isBelowCostPrice && (
+            <div className="rounded-xl border-2 border-[var(--ss-border)] bg-[#FFD6A5] px-3.5 py-2 text-xs font-bold text-[#0B1230]">
+              Below cost price · Cost is higher than selling price
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <BoldInput

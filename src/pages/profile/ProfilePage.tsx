@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Edit, KeyRound, LogOut, Settings, Sparkles, Store, Trash2, User } from 'lucide-react'
+import { Edit, Eye, EyeOff, KeyRound, LogOut, Settings, Sparkles, Store, Trash2, User } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, BoldInput, BoldSelect, StatusBadge, useToast } from '../../components'
-import { authService, settingsService } from '../../services'
+import { authService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { buildAvatarUrl } from '../../utils/avatarUrl'
@@ -34,9 +34,12 @@ export function ProfilePage() {
   const [fullName, setFullName] = useState(user?.full_name || '')
   const [email, setEmail] = useState(user?.email || '')
 
-  const [currentPassword, setCurrentPassword] = useState('')
+  const [passwordEmail, setPasswordEmail] = useState(user?.email || '')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
 
   const handleSaveShop = async (e: FormEvent) => {
     e.preventDefault()
@@ -78,24 +81,51 @@ export function ProfilePage() {
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault()
-    if (newPassword.length < 8 || newPassword !== confirmPassword) {
-      showToast({ type: 'error', title: 'Check password', message: 'Min 8 chars and must match.' })
+    if (saving) return
+    setPasswordError(null)
+
+    const trimmedEmail = passwordEmail.trim().toLowerCase()
+    const accountEmail = (user?.email || '').trim().toLowerCase()
+
+    if (!trimmedEmail || !newPassword || !confirmPassword) {
+      setPasswordError('Please fill in all fields.')
       return
     }
+    if (accountEmail && trimmedEmail !== accountEmail) {
+      setPasswordError('This email does not match your account.')
+      return
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('Password must be at least 8 characters.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Passwords do not match.')
+      return
+    }
+
     setSaving(true)
     try {
-      await settingsService.changePassword({
-        current_password: currentPassword,
+      await authService.resetPassword({
+        email: trimmedEmail,
         new_password: newPassword,
         confirm_password: confirmPassword,
       })
       setPasswordOpen(false)
-      setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
       showToast({ type: 'success', title: 'Password updated' })
+      logout()
+      navigate('/login', { replace: true })
     } catch (err) {
-      showToast({ type: 'error', title: 'Failed', message: normalizeApiError(err).message })
+      const apiErr = normalizeApiError(err, 'Unable to update password. Please try again.')
+      if (apiErr.status === 429) {
+        setPasswordError('Too many attempts, try again later')
+      } else if (apiErr.status === 404) {
+        setPasswordError('Unable to update password. Please check your details and try again.')
+      } else {
+        setPasswordError(apiErr.message)
+      }
     } finally {
       setSaving(false)
     }
@@ -207,7 +237,13 @@ export function ProfilePage() {
               size="sm"
               variant="secondary"
               leftIcon={<KeyRound className="h-4 w-4" />}
-              onClick={() => setPasswordOpen(true)}
+              onClick={() => {
+                setPasswordEmail(user?.email || '')
+                setNewPassword('')
+                setConfirmPassword('')
+                setPasswordError(null)
+                setPasswordOpen(true)
+              }}
             >
               Change Password
             </BoldButton>
@@ -288,31 +324,87 @@ export function ProfilePage() {
       </BoldDialog>
 
       {/* Change Password Dialog */}
-      <BoldDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Change Password">
-        <form onSubmit={handleChangePassword} className="space-y-3.5">
+      <BoldDialog
+        open={passwordOpen}
+        onClose={() => {
+          if (!saving) setPasswordOpen(false)
+        }}
+        title="Change Password"
+        description="Confirm your account email and set a new password. You will be signed out to log in again."
+      >
+        <form onSubmit={handleChangePassword} className="space-y-3.5" noValidate>
+          {passwordError && (
+            <div
+              role="alert"
+              className="rounded-xl border-2 border-[var(--ss-border)] bg-[#E5484D] px-3.5 py-2 text-xs font-semibold text-white"
+            >
+              {passwordError}
+            </div>
+          )}
           <BoldInput
-            label="Current Password"
-            type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
+            label="Email address"
+            type="email"
+            value={passwordEmail}
+            onChange={(e) => {
+              setPasswordEmail(e.target.value)
+              setPasswordError(null)
+            }}
             required
           />
           <BoldInput
-            label="New Password"
-            type="password"
+            label="New password"
+            type={showNewPassword ? 'text' : 'password'}
+            placeholder="Minimum 8 characters"
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            onChange={(e) => {
+              setNewPassword(e.target.value)
+              setPasswordError(null)
+            }}
+            rightElement={
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((v) => !v)}
+                aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                className="cursor-pointer p-1 text-[var(--ss-muted)] hover:text-[var(--ss-ink)]"
+              >
+                {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            }
             required
           />
           <BoldInput
-            label="Confirm New Password"
-            type="password"
+            label="Confirm new password"
+            type={showConfirmPassword ? 'text' : 'password'}
+            placeholder="Re-enter new password"
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            error={
+              confirmPassword.length > 0 && confirmPassword !== newPassword
+                ? 'Passwords do not match.'
+                : undefined
+            }
+            onChange={(e) => {
+              setConfirmPassword(e.target.value)
+              setPasswordError(null)
+            }}
+            rightElement={
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                className="cursor-pointer p-1 text-[var(--ss-muted)] hover:text-[var(--ss-ink)]"
+              >
+                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            }
             required
           />
           <div className="flex justify-end gap-2 pt-2">
-            <BoldButton variant="secondary" size="sm" onClick={() => setPasswordOpen(false)}>
+            <BoldButton
+              variant="secondary"
+              size="sm"
+              disabled={saving}
+              onClick={() => setPasswordOpen(false)}
+            >
               Cancel
             </BoldButton>
             <BoldButton type="submit" size="sm" loading={saving}>

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Download, RotateCcw, Save } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Download, ExternalLink, HelpCircle, RotateCcw, Save } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, BoldInput, BoldSelect, SkeletonCard, useToast } from '../../components'
 import { inventoryService, settingsService } from '../../services'
 import { useTheme, type ThemeMode } from '../../store/ThemeContext'
 import { normalizeApiError } from '../../utils/apiError'
+import { ENV } from '../../utils/env'
 
 export function SettingsPage() {
+  const navigate = useNavigate()
   const { themeMode, setThemeMode } = useTheme()
   const { showToast } = useToast()
 
@@ -196,6 +199,42 @@ export function SettingsPage() {
           <BoldInput label="Target Cover (days)" type="number" min="1" max="90" value={coverDays} onChange={(e) => setCoverDays(e.target.value)} />
           <BoldInput label="Min History (days)" type="number" min="7" max="180" value={minHistoryDays} onChange={(e) => setMinHistoryDays(e.target.value)} />
           <BoldInput label="Slow-Moving Threshold (days)" type="number" min="14" max="365" value={slowMovingDays} onChange={(e) => setSlowMovingDays(e.target.value)} />
+        </div>
+      </BoldCard>
+
+      <BoldCard className="space-y-3">
+        <h3 className="text-base font-bold">About</h3>
+        <div className="divide-y divide-[var(--ss-border)]/15">
+          <button
+            type="button"
+            onClick={() => navigate('/help')}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left hover:opacity-80"
+          >
+            <div className="flex items-center gap-2.5">
+              <HelpCircle className="h-4 w-4 text-[var(--ss-blue)]" />
+              <div>
+                <div className="text-sm font-bold">Help &amp; Support</div>
+                <div className="text-xs text-[var(--ss-muted)]">FAQs, Ask Dukaan Mitra and contact options</div>
+              </div>
+            </div>
+            <span className="text-xs font-bold text-[var(--ss-blue)]">Open →</span>
+          </button>
+
+          <a
+            href={`${ENV.BACKEND_URL}/privacy/index.html`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex w-full items-center justify-between gap-3 py-2.5 text-left hover:opacity-80"
+          >
+            <div className="flex items-center gap-2.5">
+              <ExternalLink className="h-4 w-4 text-[var(--ss-blue)]" />
+              <div>
+                <div className="text-sm font-bold">Privacy policy</div>
+                <div className="text-xs text-[var(--ss-muted)]">Read how your store data and privacy are protected</div>
+              </div>
+            </div>
+            <span className="text-xs font-bold text-[var(--ss-blue)]">Open ↗</span>
+          </a>
         </div>
       </BoldCard>
     </div>

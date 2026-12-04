@@ -184,28 +184,33 @@ export function RecordSalePage() {
 
           {appliedOffers.length > 0 && (
             <div className="space-y-2">
-              {appliedOffers.map((offer) => (
-                <div
-                  key={offer.offer_id}
-                  className="flex items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] bg-[#DCE6FF] px-3 py-2 text-xs text-[#0B1230]"
-                >
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <Tag className="h-3.5 w-3.5" />
-                    <span>{offer.title || 'Bundle offer'}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold">-{formatINR(offer.discount_amount)}</span>
+              {appliedOffers.map((offer) => {
+                const pairText =
+                  offer.product_1_name && offer.product_2_name
+                    ? `${offer.product_1_name} + ${offer.product_2_name}`
+                    : offer.title || 'Bundle offer'
+                return (
+                  <div
+                    key={offer.offer_id}
+                    className="flex items-start justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] bg-[#DCE6FF] px-3 py-2 text-xs text-[#0B1230]"
+                  >
+                    <div className="flex items-start gap-1.5 font-bold">
+                      <Tag className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        Bundle offer applied: {pairText}. You save {formatINR(offer.discount_amount)}.
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => removeOfferOnBill(offer.offer_id)}
                       aria-label="Remove bundle offer"
-                      className="cursor-pointer rounded p-0.5 hover:bg-white/60"
+                      className="shrink-0 cursor-pointer rounded p-0.5 hover:bg-white/60"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 
@@ -222,7 +227,7 @@ export function RecordSalePage() {
             </div>
             {bundleDiscount > 0 && (
               <div className="flex justify-between font-bold text-[var(--ss-blue)]">
-                <span>Bundle discount</span>
+                <span>Bundle offer</span>
                 <span>-{formatINR(bundleDiscount)}</span>
               </div>
             )}

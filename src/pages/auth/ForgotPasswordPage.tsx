@@ -32,7 +32,14 @@ export function ForgotPasswordPage() {
       setEmail(trimmed)
       setStep('reset_password')
     } catch (err) {
-      setErrorBanner(normalizeApiError(err, 'Could not verify email address.').message)
+      const apiErr = normalizeApiError(err, 'Could not verify email address.')
+      if (apiErr.status === 429) {
+        setErrorBanner('Too many attempts, try again later')
+      } else if (apiErr.status === 404) {
+        setErrorBanner('Unable to verify email. Please check the address and try again.')
+      } else {
+        setErrorBanner(apiErr.message)
+      }
     } finally {
       setLoading(false)
     }
@@ -65,7 +72,14 @@ export function ForgotPasswordPage() {
       })
       navigate('/login', { replace: true })
     } catch (err) {
-      setErrorBanner(normalizeApiError(err, 'Failed to reset password.').message)
+      const apiErr = normalizeApiError(err, 'Failed to reset password.')
+      if (apiErr.status === 429) {
+        setErrorBanner('Too many attempts, try again later')
+      } else if (apiErr.status === 404) {
+        setErrorBanner('Unable to reset password. Please check your details and try again.')
+      } else {
+        setErrorBanner(apiErr.message)
+      }
     } finally {
       setLoading(false)
     }

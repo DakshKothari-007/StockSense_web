@@ -64,9 +64,11 @@ export function InsightsHubPage() {
     )
   }
 
+  const totalOpportunities = counts.reorder + counts.slow + counts.pairs
+
   return (
     <div className="space-y-6">
-      <BoldCard tone="lavender" className="flex items-center justify-between gap-4">
+      <BoldCard tone="lavender" className="flex flex-wrap items-center justify-between gap-4 text-[#0B1230]">
         <div>
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase">
             <Sparkles className="h-3.5 w-3.5" />
@@ -77,6 +79,7 @@ export function InsightsHubPage() {
             Actionable recommendations computed from your shop sales and inventory.
           </p>
         </div>
+        <StatusBadge label={`${totalOpportunities} opportunities`} tone="placed" />
       </BoldCard>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

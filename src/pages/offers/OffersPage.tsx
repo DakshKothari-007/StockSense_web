@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshCw, Tag } from 'lucide-react'
-import { BoldButton, BoldCard, BoldChip, BoldDialog, EmptyState, PageHeader, SkeletonTable, StatusBadge, useToast } from '../../components'
+import { ChevronDown, ChevronUp, Info, RefreshCw, Tag } from 'lucide-react'
+import { BoldButton, BoldCard, BoldDialog, EmptyState, PageHeader, SkeletonTable, StatusBadge, useToast } from '../../components'
 import { offersService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
@@ -18,8 +18,9 @@ interface BundleOffer {
 
 export function OffersPage() {
   const { showToast } = useToast()
-  const [statusTab, setStatusTab] = useState<'active' | 'ended'>('active')
-  const [offers, setOffers] = useState<BundleOffer[]>([])
+  const [activeOffers, setActiveOffers] = useState<BundleOffer[]>([])
+  const [endedOffers, setEndedOffers] = useState<BundleOffer[]>([])
+  const [showEnded, setShowEnded] = useState(false)
   const [loading, setLoading] = useState(true)
   const [offerToEnd, setOfferToEnd] = useState<BundleOffer | null>(null)
   const [ending, setEnding] = useState(false)
@@ -27,9 +28,11 @@ export function OffersPage() {
   const loadOffers = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await offersService.list(statusTab)
+      const res = await offersService.list()
       const d = res.data as { offers?: BundleOffer[] } | undefined
-      setOffers(d?.offers ?? [])
+      const all = d?.offers ?? []
+      setActiveOffers(all.filter((o) => o.status === 'active'))
+      setEndedOffers(all.filter((o) => o.status !== 'active'))
     } catch (err) {
       showToast({
         type: 'error',
@@ -39,7 +42,7 @@ export function OffersPage() {
     } finally {
       setLoading(false)
     }
-  }, [statusTab, showToast])
+  }, [showToast])
 
   useEffect(() => {
     loadOffers()
@@ -52,7 +55,7 @@ export function OffersPage() {
       await offersService.endOffer(offerToEnd.id)
       showToast({ type: 'info', title: 'Offer ended' })
       setOfferToEnd(null)
-      loadOffers()
+      await loadOffers()
     } catch (err) {
       showToast({
         type: 'error',
@@ -67,8 +70,8 @@ export function OffersPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Bundle Offers"
-        subtitle="Active bundle offers automatically apply in Record Sale when both items are billed."
+        title="Bundle offers"
+        subtitle={`${activeOffers.length} active`}
         actions={
           <BoldButton size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadOffers}>
             Refresh
@@ -76,54 +79,101 @@ export function OffersPage() {
         }
       />
 
-      <div className="flex gap-2">
-        <BoldChip label="ACTIVE" selected={statusTab === 'active'} onClick={() => setStatusTab('active')} />
-        <BoldChip label="ENDED" selected={statusTab === 'ended'} onClick={() => setStatusTab('ended')} />
-      </div>
+      {/* Counter note matching Android OffersScreen.kt */}
+      <BoldCard tone="blue" className="flex items-start gap-2.5 p-3.5 text-xs text-[#0B1230]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+        <span className="font-semibold">
+          Offers are a reminder for your counter. Prices in Record Sale do not change automatically.
+        </span>
+      </BoldCard>
 
       {loading ? (
         <SkeletonTable rows={4} />
-      ) : offers.length === 0 ? (
+      ) : activeOffers.length === 0 && endedOffers.length === 0 ? (
         <EmptyState
           icon={<Tag className="h-6 w-6" />}
-          title={`No ${statusTab} bundle offers`}
-          description="Accept a Product Pair recommendation in Insights to create a bundle offer."
+          title="No bundle offers yet"
+          description="No bundle offers yet. Accept a bundle recommendation to create one."
         />
       ) : (
-        <div className="space-y-3">
-          {offers.map((offer) => {
-            const savings = Math.max(0, Number(offer.combined_price) - Number(offer.offer_price))
-            return (
-              <BoldCard key={offer.id} className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Tag className="h-4 w-4 text-[var(--ss-blue)]" />
-                    <span className="font-bold">
-                      {offer.product_1_name} + {offer.product_2_name}
-                    </span>
-                    <StatusBadge label={offer.status} tone={offer.status === 'active' ? 'active' : 'ended'} />
-                  </div>
-                  <div className="text-xs text-[var(--ss-muted)]">
-                    Offer: {formatINR(offer.offer_price)} (was {formatINR(offer.combined_price)}, save{' '}
-                    {formatINR(savings)}) · Created {formatDateTime(offer.created_at)}
-                  </div>
-                </div>
+        <div className="space-y-4">
+          {activeOffers.length === 0 ? (
+            <EmptyState
+              icon={<Tag className="h-6 w-6" />}
+              title="No active bundle offers"
+              description="No bundle offers yet. Accept a bundle recommendation to create one."
+            />
+          ) : (
+            <div className="space-y-3">
+              {activeOffers.map((offer) => {
+                const savings = Math.max(0, Number(offer.combined_price) - Number(offer.offer_price))
+                return (
+                  <BoldCard key={offer.id} className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Tag className="h-4 w-4 text-[var(--ss-blue)]" />
+                        <span className="font-bold">
+                          {offer.product_1_name} + {offer.product_2_name}
+                        </span>
+                        <StatusBadge label="active" tone="active" />
+                      </div>
+                      <div className="text-xs text-[var(--ss-muted)]">
+                        Offer price: <span className="font-bold text-[var(--ss-ink)]">{formatINR(offer.offer_price)}</span> · Savings:{' '}
+                        <span className="font-bold text-[var(--ss-blue)]">{formatINR(savings)}</span> · Created{' '}
+                        {formatDateTime(offer.created_at)}
+                      </div>
+                    </div>
 
-                {offer.status === 'active' && (
-                  <BoldButton size="sm" variant="danger" onClick={() => setOfferToEnd(offer)}>
-                    End Offer
-                  </BoldButton>
-                )}
-              </BoldCard>
-            )
-          })}
+                    <BoldButton size="sm" variant="danger" onClick={() => setOfferToEnd(offer)}>
+                      End offer
+                    </BoldButton>
+                  </BoldCard>
+                )
+              })}
+            </div>
+          )}
+
+          {endedOffers.length > 0 && (
+            <div className="space-y-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowEnded((v) => !v)}
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-4 py-2.5 text-sm font-bold"
+              >
+                <span>Ended offers ({endedOffers.length})</span>
+                {showEnded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </button>
+
+              {showEnded && (
+                <div className="space-y-2.5">
+                  {endedOffers.map((offer) => {
+                    const savings = Math.max(0, Number(offer.combined_price) - Number(offer.offer_price))
+                    return (
+                      <BoldCard key={offer.id} className="opacity-75">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold">
+                            {offer.product_1_name} + {offer.product_2_name}
+                          </span>
+                          <StatusBadge label="ended" tone="ended" />
+                        </div>
+                        <div className="mt-1 text-xs text-[var(--ss-muted)]">
+                          Offer price: {formatINR(offer.offer_price)} · Savings: {formatINR(savings)} · Ended{' '}
+                          {formatDateTime(offer.ended_at || offer.created_at)}
+                        </div>
+                      </BoldCard>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       <BoldDialog
         open={Boolean(offerToEnd)}
         onClose={() => setOfferToEnd(null)}
-        title="End Bundle Offer?"
+        title="End offer?"
         description={
           offerToEnd
             ? `End "${offerToEnd.product_1_name} + ${offerToEnd.product_2_name}"? It will no longer apply to new bills.`
@@ -135,7 +185,7 @@ export function OffersPage() {
               Keep Active
             </BoldButton>
             <BoldButton variant="danger" size="sm" loading={ending} onClick={handleEndOffer}>
-              End Offer
+              {ending ? 'Ending...' : 'End offer'}
             </BoldButton>
           </>
         }

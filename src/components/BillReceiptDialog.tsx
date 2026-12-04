@@ -85,7 +85,7 @@ export function BillReceiptDialog({ bill, shopName, gstin, onClose }: BillReceip
 
         {discount > 0 && (
           <div className="flex items-center justify-between border-t border-[var(--ss-border)]/20 pt-2 font-bold text-[var(--ss-blue)]">
-            <span>Bundle discount</span>
+            <span>Bundle offer</span>
             <span>-{formatINR(discount)}</span>
           </div>
         )}

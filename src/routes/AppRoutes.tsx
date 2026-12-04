@@ -67,6 +67,9 @@ const AvatarCustomizerPage = lazy(() =>
   import('../pages/profile/AvatarCustomizerPage').then((m) => ({ default: m.AvatarCustomizerPage }))
 )
 const SettingsPage = lazy(() => import('../pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const HelpSupportPage = lazy(() =>
+  import('../pages/help/HelpSupportPage').then((m) => ({ default: m.HelpSupportPage }))
+)
 
 function RouteFallback() {
   return (
@@ -127,6 +130,7 @@ export function AppRoutes() {
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/profile/avatar" element={<AvatarCustomizerPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/help" element={<HelpSupportPage />} />
               <Route path="/delete-account" element={<DeleteAccountPage />} />
             </Route>
           </Route>
