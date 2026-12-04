@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bell, CheckCheck, RefreshCw, Trash2 } from 'lucide-react'
-import { BoldButton, BoldCard, BoldChip, SkeletonTable, StatusBadge, useToast } from '../../components'
+import { BoldButton, BoldCard, BoldChip, EmptyState, PageHeader, SkeletonTable, StatusBadge, useToast } from '../../components'
 import { notificationService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
 
@@ -92,23 +92,20 @@ export function NotificationsPage() {
 
   return (
     <div className="space-y-5">
-      <BoldCard className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Bell className="h-5 w-5 text-[var(--ss-blue)]" />
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">Notifications</h2>
-            <p className="text-xs text-[var(--ss-muted)]">Store alerts and activity updates.</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <BoldButton size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadNotifications}>
-            Refresh
-          </BoldButton>
-          <BoldButton size="sm" leftIcon={<CheckCheck className="h-4 w-4" />} onClick={handleMarkAllRead}>
-            Mark all read
-          </BoldButton>
-        </div>
-      </BoldCard>
+      <PageHeader
+        title="Notifications"
+        subtitle="Low-stock, slow-moving, sales, and import alerts."
+        actions={
+          <>
+            <BoldButton size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadNotifications}>
+              Refresh
+            </BoldButton>
+            <BoldButton size="sm" leftIcon={<CheckCheck className="h-4 w-4" />} onClick={handleMarkAllRead}>
+              Mark all read
+            </BoldButton>
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
@@ -131,9 +128,11 @@ export function NotificationsPage() {
       {loading ? (
         <SkeletonTable rows={4} />
       ) : items.length === 0 ? (
-        <BoldCard className="py-10 text-center text-sm text-[var(--ss-muted)]">
-          You&apos;re all caught up! No notifications to display.
-        </BoldCard>
+        <EmptyState
+          icon={<Bell className="h-6 w-6" />}
+          title="You're all caught up"
+          description="No notifications match the selected filter."
+        />
       ) : (
         <div className="space-y-3">
           {items.map((item) => (

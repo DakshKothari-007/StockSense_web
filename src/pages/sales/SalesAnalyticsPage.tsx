@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, RefreshCw, Upload } from 'lucide-react'
-import { BoldButton, BoldCard, BoldChip, BoldTable, SkeletonCard, StatCard, useToast, type TableColumn } from '../../components'
+import { Plus, Receipt, RefreshCw, Upload } from 'lucide-react'
+import {
+  BoldButton,
+  BoldCard,
+  BoldChip,
+  BoldTable,
+  EmptyState,
+  PageHeader,
+  SkeletonCard,
+  StatCard,
+  useToast,
+  type TableColumn,
+} from '../../components'
 import { BillReceiptDialog, type ReceiptBillData } from '../../components/BillReceiptDialog'
 import { salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
@@ -90,28 +101,31 @@ export function SalesAnalyticsPage() {
     { key: 'total', header: 'Total', align: 'right', render: (b) => formatINR(b.total_amount) },
   ]
 
+  const chartPoints = (summary?.daily_sales_points ?? []).slice(-14)
+  const maxAmount = Math.max(...chartPoints.map((p) => p.amount), 1)
+
   return (
     <div className="space-y-6">
-      <BoldCard className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">Sales Analytics</h2>
-          <p className="text-xs text-[var(--ss-muted)]">{user?.shop_name || 'Your Store'}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-xs font-bold shadow-[3px_3px_0px_var(--ss-shadow)] hover:bg-[var(--ss-pale-blue)]/40">
-            <Upload className="h-4 w-4" />
-            <span>{importing ? 'Importing...' : 'Import Sales CSV'}</span>
-            <input type="file" accept=".csv" className="hidden" disabled={importing} onChange={handleImportSales} />
-          </label>
-          <BoldButton
-            size="sm"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => navigate('/sales/record')}
-          >
-            Record sale
-          </BoldButton>
-        </div>
-      </BoldCard>
+      <PageHeader
+        title="Sales Analytics"
+        subtitle={user?.shop_name || 'Revenue trends, bills & receipts'}
+        actions={
+          <>
+            <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-1.5 text-xs font-bold shadow-[3px_3px_0px_var(--ss-shadow)] transition-all hover:bg-[var(--ss-pale-blue)]/40">
+              <Upload className="h-4 w-4" />
+              <span>{importing ? 'Importing...' : 'Import Sales CSV'}</span>
+              <input type="file" accept=".csv" className="hidden" disabled={importing} onChange={handleImportSales} />
+            </label>
+            <BoldButton
+              size="sm"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => navigate('/sales/record')}
+            >
+              Record sale
+            </BoldButton>
+          </>
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
         {PERIODS.map((p) => (
@@ -146,15 +160,89 @@ export function SalesAnalyticsPage() {
               <StatCard label="Average Bill" value={formatINR(summary.average_bill_amount)} tone="yellow" />
             </div>
 
+            <div className="grid gap-6 lg:grid-cols-3">
+              <BoldCard className="space-y-4 lg:col-span-2">
+                <h3 className="text-base font-bold">Daily Sales Trend</h3>
+                {chartPoints.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-[var(--ss-muted)]">
+                    No daily sales data in this period.
+                  </p>
+                ) : (
+                  <div className="flex h-44 items-end gap-1.5 pt-2 sm:gap-2">
+                    {chartPoints.map((pt) => {
+                      const pct = pt.amount > 0 ? Math.max((pt.amount / maxAmount) * 100, 8) : 3
+                      return (
+                        <div
+                          key={pt.date}
+                          title={`${pt.day_label}: ${formatINR(pt.amount)} (${pt.bills_count} bills)`}
+                          className="group flex flex-1 flex-col items-center gap-1"
+                        >
+                          <div className="flex h-32 w-full items-end">
+                            <div
+                              style={{ height: `${pct}%` }}
+                              className={`w-full rounded-t-lg border-2 border-[var(--ss-border)] transition-all ${
+                                pt.amount > 0 ? 'bg-[var(--ss-blue)] group-hover:brightness-110' : 'bg-[var(--ss-ink)]/10'
+                              }`}
+                            />
+                          </div>
+                          <span className="truncate text-[10px] font-semibold text-[var(--ss-muted)]">
+                            {pt.day_label}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </BoldCard>
+
+              <BoldCard className="space-y-3">
+                <h3 className="text-base font-bold">Top Products</h3>
+                {summary.top_selling_products.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[var(--ss-muted)]">
+                    No product sales in this period.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[var(--ss-border)]/15">
+                    {summary.top_selling_products.slice(0, 5).map((p) => (
+                      <button
+                        key={p.product_id}
+                        type="button"
+                        onClick={() => navigate(`/inventory/${p.product_id}`)}
+                        className="flex w-full cursor-pointer items-center justify-between gap-2 py-2 text-left text-xs hover:bg-[var(--ss-pale-blue)]/25"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-bold">{p.name}</div>
+                          <div className="text-[var(--ss-muted)]">{p.units_sold} units</div>
+                        </div>
+                        <span className="shrink-0 font-bold">{formatINR(p.revenue)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </BoldCard>
+            </div>
+
             <div className="space-y-3">
-              <h3 className="text-base font-bold">Recent Sales Bills (click to view receipt)</h3>
-              <BoldTable
-                columns={billColumns}
-                data={bills}
-                keyExtractor={(b) => b.bill_no}
-                emptyMessage="No sales bills recorded yet."
-                onRowClick={(b) => setSelectedReceipt(b)}
-              />
+              <h3 className="text-base font-bold">Recent Sales Bills (click a bill to view receipt)</h3>
+              {bills.length === 0 ? (
+                <EmptyState
+                  icon={<Receipt className="h-6 w-6" />}
+                  title="No bills recorded yet"
+                  description="Record your first sale to generate receipts and track revenue."
+                  action={
+                    <BoldButton size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => navigate('/sales/record')}>
+                      Record sale
+                    </BoldButton>
+                  }
+                />
+              ) : (
+                <BoldTable
+                  columns={billColumns}
+                  data={bills}
+                  keyExtractor={(b) => b.bill_no}
+                  onRowClick={(b) => setSelectedReceipt(b)}
+                />
+              )}
             </div>
           </>
         )

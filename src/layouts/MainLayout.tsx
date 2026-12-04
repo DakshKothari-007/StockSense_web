@@ -39,10 +39,10 @@ export function MainLayout() {
     <div className="flex min-h-screen bg-[var(--ss-bg)] text-[var(--ss-ink)]">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <Navbar onMenuClick={() => setSidebarOpen(true)} unreadCount={unreadCount} />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-10">
           <Outlet />
         </main>
       </div>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, Tag } from 'lucide-react'
-import { BoldButton, BoldCard, BoldChip, BoldDialog, SkeletonTable, StatusBadge, useToast } from '../../components'
+import { BoldButton, BoldCard, BoldChip, BoldDialog, EmptyState, PageHeader, SkeletonTable, StatusBadge, useToast } from '../../components'
 import { offersService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
@@ -66,17 +66,15 @@ export function OffersPage() {
 
   return (
     <div className="space-y-5">
-      <BoldCard className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">Bundle Offers</h2>
-          <p className="text-xs text-[var(--ss-muted)]">
-            Active bundle offers automatically apply in Record Sale when both items are billed.
-          </p>
-        </div>
-        <BoldButton size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadOffers}>
-          Refresh
-        </BoldButton>
-      </BoldCard>
+      <PageHeader
+        title="Bundle Offers"
+        subtitle="Active bundle offers automatically apply in Record Sale when both items are billed."
+        actions={
+          <BoldButton size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadOffers}>
+            Refresh
+          </BoldButton>
+        }
+      />
 
       <div className="flex gap-2">
         <BoldChip label="ACTIVE" selected={statusTab === 'active'} onClick={() => setStatusTab('active')} />
@@ -86,9 +84,11 @@ export function OffersPage() {
       {loading ? (
         <SkeletonTable rows={4} />
       ) : offers.length === 0 ? (
-        <BoldCard className="py-10 text-center text-sm text-[var(--ss-muted)]">
-          No {statusTab} bundle offers found.
-        </BoldCard>
+        <EmptyState
+          icon={<Tag className="h-6 w-6" />}
+          title={`No ${statusTab} bundle offers`}
+          description="Accept a Product Pair recommendation in Insights to create a bundle offer."
+        />
       ) : (
         <div className="space-y-3">
           {offers.map((offer) => {

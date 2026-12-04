@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, RefreshCw } from 'lucide-react'
-import { BoldButton, BoldCard, BoldChip, BoldTable, StatusBadge, type TableColumn } from '../../components'
+import { ClipboardList, Plus, RefreshCw } from 'lucide-react'
+import { BoldButton, BoldCard, BoldChip, BoldTable, EmptyState, PageHeader, StatusBadge, type TableColumn } from '../../components'
 import { reorderService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
@@ -65,21 +65,19 @@ export function PurchaseOrdersPage() {
 
   return (
     <div className="space-y-5">
-      <BoldCard className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">Purchase Orders</h2>
-          <p className="text-xs text-[var(--ss-muted)]">
-            Track, receive, or cancel supplier purchase orders.
-          </p>
-        </div>
-        <BoldButton
-          size="sm"
-          leftIcon={<Plus className="h-4 w-4" />}
-          onClick={() => navigate('/insights/reorder')}
-        >
-          New Reorder
-        </BoldButton>
-      </BoldCard>
+      <PageHeader
+        title="Purchase Orders"
+        subtitle="Track, receive, or cancel supplier purchase orders."
+        actions={
+          <BoldButton
+            size="sm"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => navigate('/insights/reorder')}
+          >
+            New Reorder
+          </BoldButton>
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
         {(['all', 'placed', 'received', 'cancelled'] as const).map((st) => (
@@ -99,6 +97,17 @@ export function PurchaseOrdersPage() {
             Retry
           </BoldButton>
         </BoldCard>
+      ) : !loading && orders.length === 0 ? (
+        <EmptyState
+          icon={<ClipboardList className="h-6 w-6" />}
+          title="No purchase orders"
+          description="Create a reorder from low-stock recommendations to track incoming stock."
+          action={
+            <BoldButton size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => navigate('/insights/reorder')}>
+              View Reorder List
+            </BoldButton>
+          }
+        />
       ) : (
         <BoldTable
           columns={columns}

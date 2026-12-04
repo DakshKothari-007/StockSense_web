@@ -25,8 +25,8 @@ export function BoldCard({
   onClick,
 }: BoldCardProps) {
   const interactiveClasses = onClick
-    ? 'cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none'
-    : ''
+    ? 'cursor-pointer transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_var(--ss-shadow)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ss-blue)]'
+    : 'transition-colors duration-150'
 
   return (
     <div

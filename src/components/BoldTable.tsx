@@ -106,11 +106,11 @@ export function BoldTable<T>({
           >
             <div className="space-y-2">
               {columns.map((col) => (
-                <div key={col.key} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-xs font-bold uppercase tracking-wide text-[var(--ss-muted)]">
+                <div key={col.key} className="flex items-start justify-between gap-3 text-sm">
+                  <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-[var(--ss-muted)]">
                     {col.mobileLabel || col.header}
                   </span>
-                  <div className="text-right font-medium text-[var(--ss-ink)]">
+                  <div className="min-w-0 break-words text-right font-medium text-[var(--ss-ink)]">
                     {col.render(row)}
                   </div>
                 </div>

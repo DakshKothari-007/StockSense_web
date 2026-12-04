@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, FileSpreadsheet, Plus, RefreshCw, Search } from 'lucide-react'
+import { Download, FileSpreadsheet, Package, Plus, RefreshCw, Search } from 'lucide-react'
 import {
   BoldButton,
   BoldCard,
@@ -8,6 +8,8 @@ import {
   BoldDialog,
   BoldInput,
   BoldTable,
+  EmptyState,
+  PageHeader,
   StatusBadge,
   useToast,
   type TableColumn,
@@ -150,41 +152,38 @@ export function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      <BoldCard className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">Product Inventory</h2>
-          <p className="text-xs text-[var(--ss-muted)]">
-            {totalCount} product(s) matching current filter
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <BoldButton
-            size="sm"
-            variant="secondary"
-            leftIcon={<Download className="h-4 w-4" />}
-            onClick={() => setExportDialogOpen(true)}
-          >
-            Export CSV
-          </BoldButton>
-          <BoldButton
-            size="sm"
-            variant="secondary"
-            leftIcon={<FileSpreadsheet className="h-4 w-4" />}
-            onClick={() => navigate('/inventory/import')}
-          >
-            Import
-          </BoldButton>
-          <BoldButton
-            size="sm"
-            variant="primary"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => navigate('/inventory/add')}
-          >
-            Add product
-          </BoldButton>
-        </div>
-      </BoldCard>
+      <PageHeader
+        title="Product Inventory"
+        subtitle={`${totalCount} product(s) matching current filter`}
+        actions={
+          <>
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              leftIcon={<Download className="h-4 w-4" />}
+              onClick={() => setExportDialogOpen(true)}
+            >
+              Export CSV
+            </BoldButton>
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+              onClick={() => navigate('/inventory/import')}
+            >
+              Import
+            </BoldButton>
+            <BoldButton
+              size="sm"
+              variant="primary"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => navigate('/inventory/add')}
+            >
+              Add product
+            </BoldButton>
+          </>
+        }
+      />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="w-full md:max-w-sm">
@@ -221,13 +220,32 @@ export function InventoryPage() {
             Retry
           </BoldButton>
         </BoldCard>
+      ) : !loading && products.length === 0 ? (
+        <EmptyState
+          icon={<Package className="h-6 w-6" />}
+          title="No products found"
+          description={
+            debouncedSearch || filter !== '0'
+              ? 'Try clearing your search or filter chip.'
+              : 'Add your first product or import a CSV/XLSX sheet to get started.'
+          }
+          action={
+            <BoldButton
+              size="sm"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => navigate('/inventory/add')}
+            >
+              Add product
+            </BoldButton>
+          }
+        />
       ) : (
         <BoldTable
           columns={columns}
           data={products}
           keyExtractor={(p) => p.id}
           loading={loading}
-          emptyMessage="No products found. Add a product or import a CSV/XLSX sheet."
+          emptyMessage="No products found."
           onRowClick={(p) => navigate(`/inventory/${p.id}`)}
         />
       )}
