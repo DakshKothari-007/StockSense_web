@@ -105,7 +105,13 @@ export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
             className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-[var(--ss-border)] bg-[#C9B8FF] text-[#0B1230] hover:brightness-95"
           >
             {avatarUrl ? (
-              <img src={avatarUrl} alt={user?.full_name || 'Owner'} className="h-full w-full object-cover" />
+              <img
+                src={avatarUrl}
+                alt={user?.full_name || 'Owner'}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             ) : (
               <User className="h-4 w-4" />
             )}

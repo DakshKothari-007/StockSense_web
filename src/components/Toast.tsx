@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react'
 
 export type ToastType = 'info' | 'success' | 'warning' | 'error'
@@ -37,8 +37,14 @@ const TOAST_STYLES: Record<ToastType, { bg: string; icon: ReactNode }> = {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
+  const timersRef = useRef<Map<number, number>>(new Map())
 
   const dismiss = useCallback((id: number) => {
+    const timer = timersRef.current.get(id)
+    if (timer != null) {
+      window.clearTimeout(timer)
+      timersRef.current.delete(id)
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id))
   }, [])
 
@@ -46,10 +52,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (toast: Omit<ToastItem, 'id'>) => {
       const id = Date.now() + Math.floor(Math.random() * 1000)
       setToasts((prev) => [...prev, { ...toast, id }])
-      window.setTimeout(() => dismiss(id), 4000)
+      const timer = window.setTimeout(() => dismiss(id), 4000)
+      timersRef.current.set(id, timer)
     },
     [dismiss]
   )
+
+  useEffect(() => {
+    const activeTimers = timersRef.current
+    return () => {
+      activeTimers.forEach((timer) => window.clearTimeout(timer))
+      activeTimers.clear()
+    }
+  }, [])
 
   return (
     <ToastContext.Provider value={{ showToast }}>

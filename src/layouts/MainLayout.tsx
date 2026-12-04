@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Bot, Home, Package, Sparkles, User } from 'lucide-react'
 import { notificationService } from '../services'
 import { Navbar } from './Navbar'
@@ -15,25 +15,37 @@ const MOBILE_TABS = [
 export function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const lastFetchedRef = useRef(0)
   const navigate = useNavigate()
-  const { pathname } = useLocation()
 
-  useEffect(() => {
-    let cancelled = false
+  const fetchUnreadCount = useCallback((force = false) => {
+    const now = Date.now()
+    if (!force && now - lastFetchedRef.current < 30000) return
+    lastFetchedRef.current = now
+
     notificationService
       .getUnreadCount()
       .then((res) => {
-        if (!cancelled) {
-          setUnreadCount(res.data?.unread_count ?? 0)
-        }
+        setUnreadCount(res.data?.unread_count ?? 0)
       })
       .catch(() => {
         // Ignore transient badge fetch errors
       })
+  }, [])
+
+  useEffect(() => {
+    fetchUnreadCount(true)
+
+    const onFocus = () => fetchUnreadCount(false)
+    const onNotifsUpdated = () => fetchUnreadCount(true)
+
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('stocksense:notifications-updated', onNotifsUpdated)
     return () => {
-      cancelled = true
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('stocksense:notifications-updated', onNotifsUpdated)
     }
-  }, [pathname])
+  }, [fetchUnreadCount])
 
   return (
     <div className="flex min-h-screen bg-[var(--ss-bg)] text-[var(--ss-ink)]">
@@ -57,7 +69,7 @@ export function MainLayout() {
         <Bot className="h-5 w-5" />
       </button>
 
-      {/* Mobile Bottom Navigation (matches Android 4-tab bar) */}
+      {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t-2 border-[var(--ss-border)] bg-[var(--ss-card)] md:hidden"

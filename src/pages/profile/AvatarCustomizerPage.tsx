@@ -64,7 +64,15 @@ export function AvatarCustomizerPage() {
 
         <div className="flex justify-center">
           <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-3xl border-2 border-[var(--ss-border)] bg-[#C9B8FF] shadow-[4px_4px_0px_var(--ss-shadow)]">
-            {previewUrl && <img src={previewUrl} alt="Avatar preview" className="h-full w-full object-cover" />}
+            {previewUrl && (
+              <img
+                src={previewUrl}
+                alt="Avatar preview"
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
+            )}
           </div>
         </div>
 

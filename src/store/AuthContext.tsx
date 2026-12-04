@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { authService, getStoredToken, registerUnauthorizedHandler, setStoredToken } from '../services'
 import type { StoreProfile } from '../types'
 import { ENV } from '../utils/env'
@@ -43,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => getStoredToken())
   const [user, setUser] = useState<AuthUser | null>(() => readCachedUser())
   const [isBootstrapping, setIsBootstrapping] = useState<boolean>(() => Boolean(getStoredToken() && !readCachedUser()))
+  const skipNextHydrateRef = useRef(false)
 
   const clearLocalSession = useCallback(() => {
     setStoredToken(null)
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setSession = useCallback((nextToken: string, nextUser: AuthUser) => {
+    skipNextHydrateRef.current = true
     setStoredToken(nextToken)
     writeCachedUser(nextUser)
     setToken(nextToken)
@@ -100,6 +102,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!token) {
+      setIsBootstrapping(false)
+      return
+    }
+    if (skipNextHydrateRef.current) {
+      skipNextHydrateRef.current = false
       setIsBootstrapping(false)
       return
     }

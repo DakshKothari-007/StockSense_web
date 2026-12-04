@@ -56,6 +56,7 @@ export function NotificationsPage() {
       if (!item.is_read) {
         await notificationService.markRead(item.key)
         setItems((prev) => prev.map((n) => (n.key === item.key ? { ...n, is_read: true } : n)))
+        window.dispatchEvent(new Event('stocksense:notifications-updated'))
       }
       if (item.type === 'low_stock' && item.product_id) {
         navigate(`/inventory/${item.product_id}`)
@@ -75,6 +76,7 @@ export function NotificationsPage() {
     try {
       await notificationService.markAllRead()
       setItems((prev) => prev.map((n) => ({ ...n, is_read: true })))
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
       showToast({ type: 'success', title: 'All notifications marked read' })
     } catch (err) {
       showToast({ type: 'error', title: 'Failed', message: normalizeApiError(err).message })
@@ -85,6 +87,7 @@ export function NotificationsPage() {
     try {
       await notificationService.dismiss(key)
       setItems((prev) => prev.filter((n) => n.key !== key))
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
     } catch (err) {
       showToast({ type: 'error', title: 'Dismiss failed', message: normalizeApiError(err).message })
     }

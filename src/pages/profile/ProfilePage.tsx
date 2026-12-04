@@ -107,7 +107,13 @@ export function ProfilePage() {
         <div className="flex items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--ss-border)] bg-[#C9B8FF] text-[#0B1230]">
             {avatarUrl ? (
-              <img src={avatarUrl} alt={user?.full_name || 'Avatar'} className="h-full w-full object-cover" />
+              <img
+                src={avatarUrl}
+                alt={user?.full_name || 'Avatar'}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             ) : (
               <User className="h-7 w-7" />
             )}
