@@ -155,7 +155,9 @@ export function ProfilePage() {
             </div>
             <p className="text-xs text-[var(--ss-muted)]">{user?.email}</p>
             <p className="text-xs font-semibold text-[var(--ss-muted)]">
-              {user?.plan || 'StockSense Starter'} · {user?.store_id || ''}
+              {[user?.plan || 'StockSense Starter', user?.store_id || user?.store_type]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </div>
         </div>
@@ -235,12 +237,12 @@ export function ProfilePage() {
               </BoldButton>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="flex flex-wrap gap-2.5">
               <BoldButton
                 size="sm"
                 variant="secondary"
-                className="w-full"
-                leftIcon={<KeyRound className="h-4 w-4" />}
+                className="flex-1 whitespace-nowrap"
+                leftIcon={<KeyRound className="h-4 w-4 shrink-0" />}
                 onClick={() => {
                   setPasswordEmail(user?.email || '')
                   setNewPassword('')
@@ -254,8 +256,8 @@ export function ProfilePage() {
               <BoldButton
                 size="sm"
                 variant="secondary"
-                className="w-full"
-                leftIcon={<Settings className="h-4 w-4" />}
+                className="flex-1 whitespace-nowrap"
+                leftIcon={<Settings className="h-4 w-4 shrink-0" />}
                 onClick={() => navigate('/settings')}
               >
                 Settings
@@ -263,8 +265,8 @@ export function ProfilePage() {
               <BoldButton
                 size="sm"
                 variant="secondary"
-                className="w-full"
-                leftIcon={<LogOut className="h-4 w-4" />}
+                className="flex-1 whitespace-nowrap"
+                leftIcon={<LogOut className="h-4 w-4 shrink-0" />}
                 onClick={() => {
                   logout()
                   navigate('/login', { replace: true })

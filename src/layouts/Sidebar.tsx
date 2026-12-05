@@ -69,8 +69,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   }
 
   const navContent = (
-    <div className="flex h-full flex-col border-r-2 border-[var(--ss-border)] bg-[var(--ss-card)]">
-      <div className="flex items-center justify-between border-b-2 border-[var(--ss-border)] px-4 py-3.5">
+    <div className="flex h-full min-h-0 flex-col border-r-2 border-[var(--ss-border)] bg-[var(--ss-card)]">
+      <div className="flex shrink-0 items-center justify-between border-b-2 border-[var(--ss-border)] px-4 py-3.5">
         <StockSenseLogo size={38} subtitle="Smart Retail OS" />
         <button
           type="button"
@@ -82,7 +82,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Primary">
+      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Primary">
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="space-y-1.5">
             <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--ss-muted)]">
@@ -115,7 +115,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         ))}
       </nav>
 
-      <div className="space-y-2 border-t-2 border-[var(--ss-border)] p-3">
+      <div className="shrink-0 space-y-2 border-t-2 border-[var(--ss-border)] p-3">
         <div className="rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-pale-blue)]/50 px-3 py-2 text-xs">
           <div className="truncate font-bold text-[var(--ss-ink)]">
             {user?.shop_name || 'StockSense Store'}
@@ -138,8 +138,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:block">{navContent}</aside>
+      {/* Desktop Sticky Full-Height Sidebar */}
+      <aside className="hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{navContent}</aside>
 
       {/* Mobile & Tablet Drawer */}
       {open && (
@@ -149,7 +149,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             onClick={onClose}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw]">{navContent}</aside>
+          <aside className="relative z-10 h-full w-72 max-w-[85vw]">{navContent}</aside>
         </div>
       )}
     </>
