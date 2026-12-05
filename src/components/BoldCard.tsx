@@ -43,7 +43,7 @@ export function BoldCard({
             }
           : undefined
       }
-      className={`rounded-2xl border-2 border-[var(--ss-border)] p-5 shadow-[4px_4px_0px_var(--ss-shadow)] ${TONE_CLASSES[tone]} ${interactiveClasses} ${className}`}
+      className={`min-w-0 rounded-2xl border-2 border-[var(--ss-border)] p-[clamp(0.875rem,2.2vw,1.25rem)] shadow-[4px_4px_0px_var(--ss-shadow)] ${TONE_CLASSES[tone]} ${interactiveClasses} ${className}`}
     >
       {children}
     </div>
@@ -70,20 +70,20 @@ export function StatCard({
   const mutedTextClass = tone === 'yellow' ? 'text-[#0B1230]/75' : 'text-[var(--ss-muted)]'
 
   return (
-    <BoldCard tone={tone} onClick={onClick} className="flex flex-col justify-between gap-3">
-      <div className="flex items-start justify-between gap-3">
+    <BoldCard tone={tone} onClick={onClick} className="flex flex-col justify-between gap-1.5 sm:gap-2.5">
+      <div className="flex items-start justify-between gap-2">
         <span className={`text-xs font-bold uppercase tracking-wider ${mutedTextClass}`}>
           {label}
         </span>
         {icon && (
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] text-[var(--ss-ink)]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] text-[var(--ss-ink)] sm:h-9 sm:w-9">
             {icon}
           </div>
         )}
       </div>
       <div>
-        <div className="text-2xl font-bold tracking-tight sm:text-3xl">{value}</div>
-        {subtitle && <div className={`mt-1 text-xs font-medium ${mutedTextClass}`}>{subtitle}</div>}
+        <div className="text-[clamp(1.35rem,3vw,1.875rem)] font-bold leading-tight tracking-tight">{value}</div>
+        {subtitle && <div className={`mt-0.5 text-xs font-medium ${mutedTextClass}`}>{subtitle}</div>}
       </div>
     </BoldCard>
   )

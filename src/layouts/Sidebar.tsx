@@ -139,7 +139,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   return (
     <>
       {/* Desktop Sticky Full-Height Sidebar */}
-      <aside className="hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{navContent}</aside>
+      <aside className="hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-dvh">{navContent}</aside>
 
       {/* Mobile & Tablet Drawer */}
       {open && (
@@ -149,7 +149,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             onClick={onClose}
             aria-hidden="true"
           />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw]">{navContent}</aside>
+          <aside className="relative z-10 h-dvh w-72 max-w-[85vw]">{navContent}</aside>
         </div>
       )}
     </>

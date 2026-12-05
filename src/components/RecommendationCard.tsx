@@ -17,8 +17,8 @@ interface RecommendationCardProps {
 
 /**
  * Unified recommendation card layout used across Insights Hub, Product Pairs, and Slow-Moving pages.
- * Desktop: icons (left) | tag, title, details (middle) | stacked actions (right, vertically centered).
- * Phone/tablet: actions move below the text in a single full-width row with zero wrapping/orphans.
+ * Phone: stacked vertically (icons row -> tag chip -> full-width title -> details -> Accept on top, Why? + Dismiss side-by-side below).
+ * Desktop (md+): icons (left) | tag, title, details (middle) | stacked actions (right, vertically centered).
  */
 export function RecommendationCard({
   icons,
@@ -33,9 +33,9 @@ export function RecommendationCard({
   onDismiss,
 }: RecommendationCardProps) {
   return (
-    <BoldCard className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-      <div className="flex min-w-0 flex-1 items-start gap-3.5">
-        <div className="shrink-0 pt-0.5">{icons}</div>
+    <BoldCard className="flex flex-col gap-3.5 md:flex-row md:items-center md:justify-between md:gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:items-start sm:gap-3.5">
+        <div className="shrink-0">{icons}</div>
 
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -43,31 +43,31 @@ export function RecommendationCard({
             {metric && <span className="text-xs font-semibold text-[var(--ss-muted)]">{metric}</span>}
           </div>
 
-          <div className="text-base font-bold leading-snug text-[var(--ss-ink)]">{title}</div>
+          <div className="break-words text-base font-bold leading-snug text-[var(--ss-ink)]">{title}</div>
 
-          <div className="text-xs leading-relaxed text-[var(--ss-muted)]">{details}</div>
+          <div className="break-words text-xs leading-relaxed text-[var(--ss-muted)]">{details}</div>
         </div>
       </div>
 
-      {/* Actions: single row full-width on phone/tablet, single centered column on desktop */}
-      <div className="grid w-full shrink-0 grid-cols-[1.35fr_1fr_1fr] gap-2 md:flex md:w-44 md:flex-col">
+      {/* Actions: Accept on top, Why? + Dismiss side-by-side below on all widths (full width on mobile, 11rem column on md+) */}
+      <div className="flex w-full shrink-0 flex-col gap-2 md:w-44">
         <BoldButton
           size="sm"
           variant="primary"
           loading={busy}
           leftIcon={<Check className="h-3.5 w-3.5 shrink-0" />}
           onClick={onAccept}
-          className="w-full whitespace-nowrap"
+          className="min-h-11 w-full md:min-h-9"
         >
           {acceptLabel}
         </BoldButton>
-        <div className="contents md:grid md:grid-cols-2 md:gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <BoldButton
             size="sm"
             variant="secondary"
             leftIcon={<HelpCircle className="h-3.5 w-3.5 shrink-0" />}
             onClick={onWhy}
-            className="w-full whitespace-nowrap"
+            className="min-h-11 w-full md:min-h-9"
           >
             Why?
           </BoldButton>
@@ -77,7 +77,7 @@ export function RecommendationCard({
             disabled={busy}
             leftIcon={<X className="h-3.5 w-3.5 shrink-0" />}
             onClick={onDismiss}
-            className="w-full whitespace-nowrap"
+            className="min-h-11 w-full md:min-h-9"
           >
             Dismiss
           </BoldButton>

@@ -60,30 +60,32 @@ export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-30 border-b-2 border-[var(--ss-border)] bg-[var(--ss-card)]">
-      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-h-16 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onMenuClick}
             aria-label="Open navigation menu"
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] lg:hidden"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <h1 className="truncate text-lg font-bold tracking-tight text-[var(--ss-ink)] sm:text-xl">
+          <h1 className="truncate text-[clamp(1rem,2.4vw,1.25rem)] font-bold tracking-tight text-[var(--ss-ink)]">
             {pageTitle}
           </h1>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <BoldButton
             size="sm"
             variant="primary"
-            leftIcon={<Plus className="h-4 w-4" />}
+            leftIcon={<Plus className="h-4 w-4 shrink-0" />}
             onClick={() => navigate('/sales/record')}
-            className="hidden sm:inline-flex"
+            aria-label="Record sale"
+            className="min-h-11 px-2.5 sm:px-3"
           >
-            Record sale
+            <span className="sm:hidden">Sale</span>
+            <span className="hidden sm:inline">Record sale</span>
           </BoldButton>
 
           <button
@@ -91,7 +93,7 @@ export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
             onClick={handleCycleTheme}
             title={`Theme: ${themeMode}`}
             aria-label={`Switch theme (current: ${themeMode})`}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40"
           >
             <ThemeIcon className="h-4 w-4" />
           </button>
@@ -100,7 +102,7 @@ export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
             type="button"
             onClick={() => navigate('/notifications')}
             aria-label="Notifications"
-            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40"
+            className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
@@ -114,7 +116,7 @@ export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
             type="button"
             onClick={() => navigate('/profile')}
             aria-label="Profile"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-[var(--ss-border)] bg-[#C9B8FF] text-[#0B1230] hover:brightness-95"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-[var(--ss-border)] bg-[#C9B8FF] text-[#0B1230] hover:brightness-95"
           >
             {avatarUrl ? (
               <img

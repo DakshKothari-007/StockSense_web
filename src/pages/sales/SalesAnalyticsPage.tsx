@@ -17,7 +17,7 @@ import { BillReceiptDialog, type ReceiptBillData } from '../../components/BillRe
 import { salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
 import { normalizeApiError } from '../../utils/apiError'
-import { formatDateTime, formatINR } from '../../utils/formatters'
+import { formatDateTime, formatINR, pluralize } from '../../utils/formatters'
 
 const PERIODS = [
   { label: 'Today', value: 'today' },
@@ -173,7 +173,7 @@ export function SalesAnalyticsPage() {
       ) : (
         summary && (
           <>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 sm:gap-4">
               <StatCard label="Total Revenue" value={formatINR(summary.total_sales_amount, false)} tone="blue" />
               <StatCard label="Bills Count" value={summary.total_bills_count} tone="lavender" />
               <StatCard label="Average Bill" value={formatINR(summary.average_bill_amount)} tone="yellow" />
@@ -186,7 +186,7 @@ export function SalesAnalyticsPage() {
                     <h3 className="text-base font-bold">Daily Sales Trend</h3>
                     <p className="text-xs text-[var(--ss-muted)]">
                       {activePoint
-                        ? `${activePoint.day_label} (${activePoint.date}): ${formatINR(Number(activePoint.sales_amount ?? activePoint.amount ?? 0))} · ${activePoint.bills_count} bill(s)`
+                        ? `${activePoint.day_label} (${activePoint.date}): ${formatINR(Number(activePoint.sales_amount ?? activePoint.amount ?? 0))} · ${activePoint.bills_count} ${pluralize(activePoint.bills_count, 'bill')}`
                         : `Period total: ${formatINR(chartTotal, false)} · Hover or tap a bar`}
                     </p>
                   </div>

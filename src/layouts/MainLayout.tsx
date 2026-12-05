@@ -48,13 +48,13 @@ export function MainLayout() {
   }, [fetchUnreadCount])
 
   return (
-    <div className="flex min-h-screen bg-[var(--ss-bg)] text-[var(--ss-ink)]">
+    <div className="flex min-h-dvh bg-[var(--ss-bg)] text-[var(--ss-ink)]">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+      <div className="flex min-w-0 flex-1 flex-col">
         <Navbar onMenuClick={() => setSidebarOpen(true)} unreadCount={unreadCount} />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-10">
+        <main className="mx-auto w-full max-w-[1320px] flex-1 scroll-pt-20 px-3 py-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8 lg:pb-10">
           <Outlet />
         </main>
       </div>
@@ -64,7 +64,7 @@ export function MainLayout() {
         type="button"
         onClick={() => navigate('/ai-chat')}
         aria-label="Open Dukaan Mitra AI"
-        className="fixed right-4 bottom-20 z-30 flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-blue)] text-white shadow-[3px_3px_0px_var(--ss-shadow)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:hidden"
+        className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-blue)] text-white shadow-[3px_3px_0px_var(--ss-shadow)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:hidden"
       >
         <Bot className="h-5 w-5" />
       </button>
@@ -72,7 +72,7 @@ export function MainLayout() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t-2 border-[var(--ss-border)] bg-[var(--ss-card)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t-2 border-[var(--ss-border)] bg-[var(--ss-card)] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {MOBILE_TABS.map((tab) => {
           const Icon = tab.icon

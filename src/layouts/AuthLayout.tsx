@@ -8,7 +8,7 @@ export function AuthLayout() {
   const ThemeIcon = themeMode === 'DARK' ? Moon : themeMode === 'LIGHT' ? Sun : Monitor
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--ss-bg)] text-[var(--ss-ink)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--ss-bg)] text-[var(--ss-ink)]">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
         <StockSenseLogo size={40} subtitle="Smart Retail & Inventory" />
         <button

@@ -7,7 +7,7 @@ import { ProductAvatar } from '../../components/ProductAvatar'
 import { RecommendationCard } from '../../components/RecommendationCard'
 import { insightsService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
-import { formatINR } from '../../utils/formatters'
+import { formatINR, pluralize } from '../../utils/formatters'
 import { fetchProductIconMap, type ProductIconMeta } from '../../utils/productIconLookup'
 
 interface PairProductRef {
@@ -210,7 +210,7 @@ export function ProductPairsPage() {
                 badge={<StatusBadge label="FREQUENTLY BOUGHT TOGETHER" tone="placed" />}
                 metric={
                   billsTogether != null
-                    ? `Bought together in ${billsTogether} bills${supportPct != null ? ` (${supportPct}% of bills)` : ''}`
+                    ? `Bought together in ${billsTogether} ${pluralize(billsTogether, 'bill')}${supportPct != null ? ` (${supportPct}% of bills)` : ''}`
                     : undefined
                 }
                 title={

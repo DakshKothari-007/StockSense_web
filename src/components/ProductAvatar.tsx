@@ -73,9 +73,23 @@ export function ProductAvatar({
   const iconColor = isDark ? '#FFF4DC' : '#0B1230'
 
   const sizeClass =
-    size === 'sm' ? 'h-9 w-9 rounded-xl' : size === 'lg' ? 'h-12 w-12 rounded-2xl' : 'h-10 w-10 rounded-xl'
-  const imgClass = size === 'sm' ? 'h-6 w-6' : size === 'lg' ? 'h-8 w-8' : 'h-7 w-7'
-  const fallbackClass = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-6 w-6' : 'h-5 w-5'
+    size === 'sm'
+      ? 'h-[2.25rem] w-[2.25rem] rounded-xl'
+      : size === 'lg'
+        ? 'h-[3rem] w-[3rem] rounded-2xl'
+        : 'h-[2.5rem] w-[2.5rem] rounded-xl'
+  const imgClass =
+    size === 'sm'
+      ? 'h-[1.5rem] w-[1.5rem]'
+      : size === 'lg'
+        ? 'h-[2rem] w-[2rem]'
+        : 'h-[1.75rem] w-[1.75rem]'
+  const fallbackClass =
+    size === 'sm'
+      ? 'h-[1rem] w-[1rem]'
+      : size === 'lg'
+        ? 'h-[1.5rem] w-[1.5rem]'
+        : 'h-[1.25rem] w-[1.25rem]'
 
   return (
     <div

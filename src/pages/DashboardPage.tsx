@@ -33,7 +33,7 @@ import type {
   TopSellingProduct,
 } from '../types/dashboard'
 import { normalizeApiError } from '../utils/apiError'
-import { formatDateTime, formatINR } from '../utils/formatters'
+import { formatDateRange, formatDateTime, formatINR, pluralize } from '../utils/formatters'
 
 type AlertTab = 'low_stock' | 'out_of_stock' | 'slow_moving'
 
@@ -51,6 +51,7 @@ export function DashboardPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [alertTab, setAlertTab] = useState<AlertTab>('low_stock')
+  const [activeChartPoint, setActiveChartPoint] = useState<DashboardSummaryData['sales']['daily_sales_points'][number] | null>(null)
 
   const formatIndianTime = () =>
     new Intl.DateTimeFormat('en-IN', {
@@ -204,28 +205,29 @@ export function DashboardPage() {
         : summary.alerts.slow_moving_items
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-1 pr-1 sm:space-y-6">
       {/* Store Header & Quick Actions */}
       <BoldCard tone="yellow">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div>
+          <div className="min-w-0">
             <div className="text-xs font-bold uppercase tracking-wider text-[#0B1230]/75">
               {user?.full_name ? `Welcome, ${user.full_name}` : 'Store Overview'}
               {storeLocation ? ` · ${storeLocation}` : ''}
             </div>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0B1230]">
+            <h2 className="mt-1 text-[clamp(1.25rem,3vw,1.65rem)] font-bold leading-tight tracking-tight text-[#0B1230]">
               {storeName}
             </h2>
             <p className="mt-0.5 text-xs font-semibold text-[#0B1230]/75">
-              Reporting window: {summary.date_range.from} to {summary.date_range.to}
+              Reporting window: {formatDateRange(summary.date_range.from, summary.date_range.to)}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2.5 lg:w-80 lg:shrink-0">
             <BoldButton
               size="sm"
               variant="brand"
-              leftIcon={<Plus className="h-4 w-4" />}
+              className="min-h-11 w-full"
+              leftIcon={<Plus className="h-4 w-4 shrink-0" />}
               onClick={() => navigate('/sales/record')}
             >
               Record Sale
@@ -233,7 +235,8 @@ export function DashboardPage() {
             <BoldButton
               size="sm"
               variant="secondary"
-              leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+              className="min-h-11 w-full"
+              leftIcon={<FileSpreadsheet className="h-4 w-4 shrink-0" />}
               onClick={() => navigate('/inventory/import')}
             >
               Import Data
@@ -241,7 +244,8 @@ export function DashboardPage() {
             <BoldButton
               size="sm"
               variant="secondary"
-              leftIcon={<Bot className="h-4 w-4" />}
+              className="min-h-11 w-full"
+              leftIcon={<Bot className="h-4 w-4 shrink-0" />}
               onClick={() => navigate('/ai-chat')}
             >
               Dukaan Mitra
@@ -249,8 +253,9 @@ export function DashboardPage() {
             <BoldButton
               size="sm"
               variant="secondary"
+              className="min-h-11 w-full"
               loading={refreshing}
-              leftIcon={<RefreshCw className="h-4 w-4" />}
+              leftIcon={<RefreshCw className="h-4 w-4 shrink-0" />}
               onClick={() => loadDashboard(true)}
             >
               Refresh
@@ -260,11 +265,11 @@ export function DashboardPage() {
       </BoldCard>
 
       {/* 4 KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 sm:gap-4">
         <StatCard
           label="Today's Sales"
           value={formatINR(summary.sales.today_sales_amount, false)}
-          subtitle={`${summary.sales.today_bills_count} bill(s) recorded today`}
+          subtitle={`${summary.sales.today_bills_count} ${pluralize(summary.sales.today_bills_count, 'bill')} recorded today`}
           icon={<ShoppingBag className="h-4 w-4" />}
           tone="blue"
           onClick={() => navigate('/sales')}
@@ -280,7 +285,7 @@ export function DashboardPage() {
         <StatCard
           label="Inventory Value"
           value={formatINR(summary.inventory.total_stock_value, false)}
-          subtitle={`${summary.inventory.total_active_products} active product(s)`}
+          subtitle={`${summary.inventory.total_active_products} active ${pluralize(summary.inventory.total_active_products, 'product')}`}
           icon={<Package className="h-4 w-4" />}
           tone="default"
           onClick={() => navigate('/inventory')}
@@ -296,13 +301,15 @@ export function DashboardPage() {
       </div>
 
       {/* Charts Row: Daily Sales Trend + Category Breakdown */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <BoldCard className="space-y-4 lg:col-span-2">
-          <div className="flex items-center justify-between gap-2">
-            <div>
+      <div className="grid gap-5 lg:grid-cols-3 lg:gap-6">
+        <BoldCard className="min-w-0 space-y-4 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
               <h3 className="text-base font-bold">Daily Sales Trend (Last 14 Days)</h3>
               <p className="text-xs text-[var(--ss-muted)]">
-                Real bill totals from your store database
+                {activeChartPoint
+                  ? `${activeChartPoint.day_label}: ${formatINR(activeChartPoint.amount)} (${activeChartPoint.bills_count} ${pluralize(activeChartPoint.bills_count, 'bill')})`
+                  : 'Real bill totals from your store database'}
               </p>
             </div>
             <BoldButton
@@ -320,33 +327,49 @@ export function DashboardPage() {
               No sales recorded in this period yet.
             </div>
           ) : (
-            <div className="flex h-48 items-end gap-1.5 pt-4 sm:gap-2">
-              {salesPoints.map((pt) => {
-                const heightPct = pt.amount > 0 ? Math.max((pt.amount / maxSalesAmount) * 100, 8) : 3
-                return (
-                  <div
-                    key={pt.date}
-                    title={`${pt.day_label}: ${formatINR(pt.amount)} (${pt.bills_count} bills)`}
-                    className="group flex flex-1 flex-col items-center gap-1.5"
-                  >
-                    <div className="flex h-36 w-full items-end">
-                      <div
-                        style={{ height: `${heightPct}%` }}
-                        className={`w-full rounded-t-lg border-2 border-[var(--ss-border)] transition-all ${
-                          pt.is_current_day
-                            ? 'bg-[#FFC93C]'
-                            : pt.amount > 0
-                              ? 'bg-[var(--ss-blue)] group-hover:brightness-110'
-                              : 'bg-[var(--ss-ink)]/10'
+            <div className="w-full overflow-x-auto pb-1">
+              <div className="flex h-48 w-full items-end gap-1 pt-4 sm:gap-2">
+                {salesPoints.map((pt, idx) => {
+                  const heightPct = pt.amount > 0 ? Math.max((pt.amount / maxSalesAmount) * 100, 8) : 3
+                  const isSelected = activeChartPoint?.date === pt.date
+                  const showOnMobile = idx === 0 || idx === salesPoints.length - 1 || idx % 2 === 0
+                  return (
+                    <button
+                      key={pt.date}
+                      type="button"
+                      onMouseEnter={() => setActiveChartPoint(pt)}
+                      onMouseLeave={() => setActiveChartPoint(null)}
+                      onClick={() =>
+                        setActiveChartPoint((prev) => (prev?.date === pt.date ? null : pt))
+                      }
+                      title={`${pt.day_label}: ${formatINR(pt.amount)} (${pt.bills_count} ${pluralize(pt.bills_count, 'bill')})`}
+                      className="group flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1.5 focus:outline-none"
+                    >
+                      <div className="flex h-36 w-full items-end">
+                        <div
+                          style={{ height: `${heightPct}%` }}
+                          className={`w-full rounded-t-md border-2 border-[var(--ss-border)] transition-all sm:rounded-t-lg ${
+                            isSelected
+                              ? 'bg-[#FFC93C]'
+                              : pt.is_current_day
+                                ? 'bg-[#FFC93C]/90'
+                                : pt.amount > 0
+                                  ? 'bg-[var(--ss-blue)] group-hover:brightness-110'
+                                  : 'bg-[var(--ss-ink)]/10'
+                          }`}
+                        />
+                      </div>
+                      <span
+                        className={`h-4 w-full truncate text-center text-[10px] font-semibold text-[var(--ss-muted)] ${
+                          showOnMobile ? 'block' : 'hidden sm:block'
                         }`}
-                      />
-                    </div>
-                    <span className="truncate text-[10px] font-semibold text-[var(--ss-muted)]">
-                      {pt.day_label}
-                    </span>
-                  </div>
-                )
-              })}
+                      >
+                        {pt.day_label}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           )}
         </BoldCard>

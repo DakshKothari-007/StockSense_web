@@ -7,7 +7,7 @@ import { ProductAvatar } from '../../components/ProductAvatar'
 import { RecommendationCard } from '../../components/RecommendationCard'
 import { insightsService, offersService, reorderService } from '../../services'
 import { normalizeApiError } from '../../utils/apiError'
-import { formatDateTime, formatINR } from '../../utils/formatters'
+import { formatDateTime, formatINR, pluralize } from '../../utils/formatters'
 import { fetchProductIconMap, type ProductIconMeta } from '../../utils/productIconLookup'
 
 interface ReorderRecItem {
@@ -224,7 +224,7 @@ export function InsightsHubPage() {
 
   if (loading) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 sm:gap-4">
         <SkeletonCard />
         <SkeletonCard />
         <SkeletonCard />
@@ -263,7 +263,7 @@ export function InsightsHubPage() {
         </div>
       </BoldCard>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 sm:gap-4">
         <StatCard
           label="Reorder"
           value={reorderItems.length}
@@ -519,7 +519,7 @@ export function InsightsHubPage() {
                   badge={<StatusBadge label="FREQUENTLY BOUGHT TOGETHER" tone="placed" />}
                   metric={
                     billsTogether != null
-                      ? `Bought together in ${billsTogether} bills${supportPct != null ? ` (${supportPct}% of bills)` : ''}`
+                      ? `Bought together in ${billsTogether} ${pluralize(billsTogether, 'bill')}${supportPct != null ? ` (${supportPct}% of bills)` : ''}`
                       : undefined
                   }
                   title={

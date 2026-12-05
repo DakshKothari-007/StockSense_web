@@ -41,8 +41,8 @@ export function BoldTable<T>({
   return (
     <>
       {/* Desktop & Tablet Table */}
-      <div className="hidden overflow-hidden rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] shadow-[4px_4px_0px_var(--ss-shadow)] md:block">
-        <div className="overflow-x-auto">
+      <div className="hidden min-w-0 w-full overflow-hidden rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] shadow-[4px_4px_0px_var(--ss-shadow)] md:block">
+        <div className="w-full overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b-2 border-[var(--ss-border)] bg-[var(--ss-pale-blue)]/60">
