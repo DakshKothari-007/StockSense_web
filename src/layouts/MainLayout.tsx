@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Bot, Home, Package, Sparkles, User } from 'lucide-react'
+import { SkeletonCard, SkeletonTable } from '../components'
 import { notificationService } from '../services'
 import { Navbar } from './Navbar'
 import { Sidebar } from './Sidebar'
@@ -12,6 +13,18 @@ const MOBILE_TABS = [
   { label: 'Profile', to: '/profile', icon: User },
 ]
 
+function OutletFallback() {
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SkeletonCard />
+        <SkeletonCard />
+      </div>
+      <SkeletonTable rows={4} />
+    </div>
+  )
+}
+
 export function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -19,9 +32,55 @@ export function MainLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
+  const navRef = useRef<HTMLElement | null>(null)
+  const tabRefs = useRef<(HTMLAnchorElement | null)[]>([])
+  const [pillRect, setPillRect] = useState<{ left: number; width: number }>({ left: 6, width: 0 })
+  const [pillReady, setPillReady] = useState(false)
+
   const activeTabIndex = MOBILE_TABS.findIndex((tab) =>
     tab.end ? pathname === tab.to : pathname === tab.to || pathname.startsWith(`${tab.to}/`)
   )
+  const activeTabIndexRef = useRef(activeTabIndex)
+  activeTabIndexRef.current = activeTabIndex
+
+  const measureCurrentPill = useCallback(() => {
+    const idx = activeTabIndexRef.current
+    if (idx < 0) return
+    const tabEl = tabRefs.current[idx]
+    if (!tabEl) return
+    setPillRect({
+      left: tabEl.offsetLeft,
+      width: tabEl.offsetWidth,
+    })
+  }, [])
+
+  useLayoutEffect(() => {
+    measureCurrentPill()
+  }, [activeTabIndex, measureCurrentPill])
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      setPillReady(true)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  useEffect(() => {
+    const navEl = navRef.current
+    if (!navEl) return
+
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureCurrentPill) : null
+    observer?.observe(navEl)
+    window.addEventListener('resize', measureCurrentPill)
+    window.addEventListener('orientationchange', measureCurrentPill)
+
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measureCurrentPill)
+      window.removeEventListener('orientationchange', measureCurrentPill)
+    }
+  }, [measureCurrentPill])
 
   const fetchUnreadCount = useCallback((force = false) => {
     const now = Date.now()
@@ -60,7 +119,9 @@ export function MainLayout() {
         <Navbar onMenuClick={() => setSidebarOpen(true)} unreadCount={unreadCount} />
 
         <main className="mx-auto w-full max-w-[1320px] flex-1 scroll-pt-20 px-3 py-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8 lg:pb-10">
-          <Outlet />
+          <Suspense fallback={<OutletFallback />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
@@ -69,7 +130,7 @@ export function MainLayout() {
         type="button"
         onClick={() => navigate('/ai-chat')}
         aria-label="Open Dukaan Mitra AI"
-        className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-blue)] text-white shadow-[3px_3px_0px_var(--ss-shadow)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:hidden"
+        className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-blue)] text-white shadow-[3px_3px_0px_var(--ss-shadow)] transition-transform active:scale-95 md:hidden"
       >
         <Bot className="h-5 w-5" />
       </button>
@@ -77,36 +138,51 @@ export function MainLayout() {
       {/* Mobile Floating Liquid-Glass Bottom Navigation */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-[440px] px-3 md:hidden">
         <nav
+          ref={navRef}
           aria-label="Mobile Navigation"
           className="ss-liquid-nav pointer-events-auto relative grid grid-cols-4 items-center rounded-[24px] p-1.5"
         >
-          {activeTabIndex >= 0 && (
-            <div
-              aria-hidden="true"
-              className="ss-liquid-pill pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-[18px]"
-              style={{
-                width: 'calc((100% - 0.75rem) / 4)',
-                transform: `translateX(${activeTabIndex * 100}%)`,
-              }}
-            />
-          )}
-          {MOBILE_TABS.map((tab) => {
+          {/* Single persistent sliding glass pill */}
+          <div
+            aria-hidden="true"
+            className={`ss-liquid-pill pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-[18px] ${
+              pillReady ? 'ss-liquid-pill--animated' : ''
+            }`}
+            style={{
+              width: `${pillRect.width}px`,
+              transform: `translateX(${pillRect.left}px)`,
+              opacity: activeTabIndex >= 0 && pillRect.width > 0 ? 1 : 0,
+            }}
+          />
+
+          {MOBILE_TABS.map((tab, idx) => {
             const Icon = tab.icon
             return (
               <NavLink
                 key={tab.to}
+                ref={(el) => {
+                  tabRefs.current[idx] = el
+                }}
                 to={tab.to}
                 end={tab.end}
                 className={({ isActive }) =>
-                  `relative z-10 flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1.5 text-[12px] leading-tight font-bold transition-colors ${
+                  `relative z-10 flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1.5 text-[12px] leading-tight font-bold transition-transform duration-150 active:scale-[0.96] ${
                     isActive
                       ? 'text-[#0B1230]'
                       : 'text-[#1E264D] hover:text-[#0B1230] dark:text-[#E8ECFF] dark:hover:text-white'
                   }`
                 }
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{tab.label}</span>
+                {({ isActive }) => (
+                  <>
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                        isActive ? '-translate-y-0.5' : ''
+                      }`}
+                    />
+                    <span className="truncate">{tab.label}</span>
+                  </>
+                )}
               </NavLink>
             )
           })}
