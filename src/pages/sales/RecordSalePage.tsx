@@ -125,8 +125,9 @@ export function RecordSalePage() {
       })
 
       const data = res.data as Partial<ReceiptBillData> | undefined
+      const savedBillNo = data?.bill_no || billNo
       setReceiptBill({
-        bill_no: data?.bill_no || billNo,
+        bill_no: savedBillNo,
         sale_date: data?.sale_date || new Date().toISOString(),
         total_amount: Number(data?.total_amount ?? displayTotal),
         bundle_discount: Number(data?.bundle_discount ?? bundleDiscount),
@@ -142,7 +143,7 @@ export function RecordSalePage() {
       })
 
       clearBill()
-      showToast({ type: 'success', title: 'Sale recorded', message: `Bill ${billNo}` })
+      showToast({ type: 'success', title: 'Sale recorded', message: `Bill ${savedBillNo}` })
     } catch (err) {
       showToast({
         type: 'error',
@@ -159,7 +160,7 @@ export function RecordSalePage() {
       <BoldCard className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">
-            {user?.shop_name || 'Store POS'} · Bill <span className="font-mono">{billNo}</span>
+            {user?.shop_name || 'Store POS'} · New Bill
           </div>
           <h2 className="text-xl font-bold tracking-tight">Record Sale</h2>
         </div>
