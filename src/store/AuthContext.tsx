@@ -39,6 +39,19 @@ function writeCachedUser(user: AuthUser | null) {
   }
 }
 
+function clearPerUserBrowserStorage() {
+  try {
+    const keysToRemove: string[] = []
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i)
+      if (k && k.startsWith('stocksense_')) keysToRemove.push(k)
+    }
+    keysToRemove.forEach((k) => sessionStorage.removeItem(k))
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => getStoredToken())
   const [user, setUser] = useState<AuthUser | null>(() => readCachedUser())
@@ -48,16 +61,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearLocalSession = useCallback(() => {
     setStoredToken(null)
     writeCachedUser(null)
+    clearPerUserBrowserStorage()
     setToken(null)
     setUser(null)
   }, [])
 
   const setSession = useCallback((nextToken: string, nextUser: AuthUser) => {
     skipNextHydrateRef.current = true
+    setUser((prev) => {
+      if (prev?.id && prev.id !== nextUser.id) {
+        clearPerUserBrowserStorage()
+      }
+      return nextUser
+    })
     setStoredToken(nextToken)
     writeCachedUser(nextUser)
     setToken(nextToken)
-    setUser(nextUser)
   }, [])
 
   const updateUser = useCallback((nextUser: AuthUser) => {

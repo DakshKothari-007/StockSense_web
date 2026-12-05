@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { salesService } from '../services'
 import type { InventoryProduct } from '../types/inventory'
+import { useAuth } from './AuthContext'
 
 export interface BillCartItem {
   productId: number
@@ -48,6 +49,8 @@ function generateBillNo(): string {
 }
 
 export function RecordSaleProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const prevUserIdRef = useRef<number | null | undefined>(user?.id)
   const [billNo, setBillNo] = useState<string>(() => generateBillNo())
   const [items, setItems] = useState<BillCartItem[]>([])
   const [removedOfferIds, setRemovedOfferIds] = useState<number[]>([])
@@ -170,6 +173,17 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
   const regenerateBillNo = useCallback(() => {
     setBillNo(generateBillNo())
   }, [])
+
+  // Clear bill cart and offer state on logout or user switch
+  useEffect(() => {
+    const currentId = user?.id ?? null
+    if (prevUserIdRef.current !== currentId) {
+      if (currentId === null || (prevUserIdRef.current != null && prevUserIdRef.current !== currentId)) {
+        clearBill()
+      }
+      prevUserIdRef.current = currentId
+    }
+  }, [user?.id, clearBill])
 
   return (
     <RecordSaleContext.Provider

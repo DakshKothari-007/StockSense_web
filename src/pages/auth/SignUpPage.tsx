@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertCircle, Eye, EyeOff, Lock, Mail, MapPin, Store, User } from 'lucide-react'
+import { AlertCircle, Eye, EyeOff, Lock, Mail, Store, User } from 'lucide-react'
 import { BoldButton, BoldCard, BoldInput, BoldSelect, useToast } from '../../components'
+import { LocationFieldWithPicker } from '../../components/LocationFieldWithPicker'
 import { authService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
 import { normalizeApiError } from '../../utils/apiError'
@@ -21,7 +22,7 @@ export function SignUpPage() {
   const [fullName, setFullName] = useState('')
   const [shopName, setShopName] = useState('')
   const [email, setEmail] = useState('')
-  const [location, setLocation] = useState('Indiranagar, Bengaluru')
+  const [location, setLocation] = useState('')
   const [storeType, setStoreType] = useState(STORE_TYPES[0])
   const [currency] = useState('₹ INR / IST')
   const [password, setPassword] = useState('')
@@ -62,7 +63,7 @@ export function SignUpPage() {
         shop_name: shopName.trim(),
         email: email.trim().toLowerCase(),
         password,
-        location: location.trim() || 'Indiranagar, Bengaluru',
+        location: location.trim(),
         store_type: storeType,
         currency,
       })
@@ -136,27 +137,19 @@ export function SignUpPage() {
           leftIcon={<Mail className="h-4 w-4" />}
         />
 
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          <BoldInput
-            label="Location"
-            placeholder="City, Area"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            leftIcon={<MapPin className="h-4 w-4" />}
-          />
+        <LocationFieldWithPicker value={location} onChange={setLocation} />
 
-          <BoldSelect
-            label="Store Type"
-            value={storeType}
-            onChange={(e) => setStoreType(e.target.value)}
-          >
-            {STORE_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </BoldSelect>
-        </div>
+        <BoldSelect
+          label="Store Type"
+          value={storeType}
+          onChange={(e) => setStoreType(e.target.value)}
+        >
+          {STORE_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
+        </BoldSelect>
 
         <BoldInput
           label="Password"

@@ -13,12 +13,13 @@ import {
 } from 'lucide-react'
 import { BoldButton, BoldCard, BoldInput, BoldSelect, StatusBadge } from '../../components'
 import { aiService } from '../../services'
+import { useAuth } from '../../store/AuthContext'
 import { normalizeApiError } from '../../utils/apiError'
 
 interface AiCard {
   title?: string
   subtitle?: string
-  value?: string | number
+  value?: string
   badge?: string
   status?: string
 }
@@ -27,7 +28,11 @@ interface AiAction {
   label?: string
   target?: string
   product_id?: number
-  productId?: number
+}
+
+interface AiSuggestion {
+  label: string
+  message: string
 }
 
 interface ChatMessage {
@@ -36,12 +41,13 @@ interface ChatMessage {
   text: string
   cards?: AiCard[]
   actions?: AiAction[]
-  suggestions?: string[]
+  suggestions?: AiSuggestion[]
   isError?: boolean
   retryPrompt?: string
 }
 
-const HISTORY_KEY = 'stocksense_ai_chat_history'
+const HISTORY_KEY_PREFIX = 'stocksense_ai_chat_history_'
+const LANGUAGE_STORAGE_KEY = 'stocksense_ai_language'
 
 const LANGUAGES = [
   { label: 'English', value: 'en', speechLang: 'en-IN' },
@@ -55,6 +61,100 @@ const QUICK_QUESTIONS = [
   'How much did I sell today?',
   'Which products are not selling?',
 ]
+
+function toSafeText(val: unknown): string {
+  if (typeof val === 'string') return val
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val)
+  if (val && typeof val === 'object') {
+    const obj = val as Record<string, unknown>
+    if (typeof obj.text === 'string') return obj.text
+    if (typeof obj.message === 'string') return obj.message
+    if (typeof obj.label === 'string') return obj.label
+    if (typeof obj.name === 'string') return obj.name
+    if (typeof obj.title === 'string') return obj.title
+  }
+  return ''
+}
+
+function normalizeSuggestions(raw: unknown): AiSuggestion[] {
+  if (!Array.isArray(raw)) return []
+  const out: AiSuggestion[] = []
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      const trimmed = item.trim()
+      if (trimmed) out.push({ label: trimmed, message: trimmed })
+    } else if (item && typeof item === 'object') {
+      const obj = item as Record<string, unknown>
+      const label = toSafeText(obj.label ?? obj.text ?? obj.message).trim()
+      const message = toSafeText(obj.message ?? obj.text ?? obj.label).trim()
+      if (label || message) {
+        out.push({ label: label || message, message: message || label })
+      }
+    }
+  }
+  return out
+}
+
+function normalizeCards(raw: unknown): AiCard[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+    .map((c) => ({
+      title: toSafeText(c.title) || undefined,
+      subtitle: toSafeText(c.subtitle) || undefined,
+      value: toSafeText(c.value) || undefined,
+      badge: toSafeText(c.badge) || undefined,
+      status: toSafeText(c.status) || undefined,
+    }))
+}
+
+function normalizeActions(raw: unknown): AiAction[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((a): a is Record<string, unknown> => Boolean(a && typeof a === 'object'))
+    .map((a) => {
+      const rawId = a.product_id ?? a.productId
+      const pid = typeof rawId === 'number' ? rawId : Number(rawId)
+      return {
+        label: toSafeText(a.label) || 'Open',
+        target: toSafeText(a.target) || undefined,
+        product_id: Number.isFinite(pid) && pid > 0 ? pid : undefined,
+      }
+    })
+}
+
+function sanitizeStoredMessages(raw: unknown): ChatMessage[] {
+  if (!Array.isArray(raw)) return []
+  const out: ChatMessage[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const m = item as Record<string, unknown>
+    const text = toSafeText(m.text)
+    if (!text) continue
+    out.push({
+      id: toSafeText(m.id) || `m-${out.length}-${Date.now()}`,
+      role: m.role === 'user' ? 'user' : 'assistant',
+      text,
+      cards: normalizeCards(m.cards),
+      actions: normalizeActions(m.actions),
+      suggestions: normalizeSuggestions(m.suggestions),
+      isError: Boolean(m.isError),
+      retryPrompt: toSafeText(m.retryPrompt) || undefined,
+    })
+  }
+  return out
+}
+
+function loadUserHistory(userId: number | undefined): ChatMessage[] {
+  if (!userId) return []
+  try {
+    const saved = sessionStorage.getItem(`${HISTORY_KEY_PREFIX}${userId}`)
+    if (!saved) return []
+    return sanitizeStoredMessages(JSON.parse(saved))
+  } catch {
+    return []
+  }
+}
 
 function resolveActionRoute(target?: string, productId?: number): string {
   const t = (target || '').toLowerCase()
@@ -86,7 +186,8 @@ function renderFormattedLine(line: string, keyPrefix: string): ReactNode {
 }
 
 function FormattedAnswer({ text }: { text: string }) {
-  const lines = text.split('\n')
+  const safe = typeof text === 'string' ? text : toSafeText(text)
+  const lines = safe.split('\n')
   return (
     <div className="space-y-1.5 text-sm leading-relaxed">
       {lines.map((line, idx) => {
@@ -108,31 +209,40 @@ function FormattedAnswer({ text }: { text: string }) {
 
 export function AiChatPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const userId = user?.id
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    try {
-      const saved = sessionStorage.getItem(HISTORY_KEY)
-      return saved ? (JSON.parse(saved) as ChatMessage[]) : []
-    } catch {
-      return []
-    }
-  })
-
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadUserHistory(userId))
   const [input, setInput] = useState('')
-  const [language, setLanguage] = useState('en')
+  const [language, setLanguage] = useState<string>(() => {
+    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY)
+    return LANGUAGES.some((l) => l.value === saved) && saved ? saved : 'en'
+  })
   const [ttsEnabled, setTtsEnabled] = useState(false)
   const [listening, setListening] = useState(false)
   const [sending, setSending] = useState(false)
 
+  // Reload user-scoped history whenever logged-in user changes
   useEffect(() => {
-    try {
-      sessionStorage.setItem(HISTORY_KEY, JSON.stringify(messages.slice(-30)))
-    } catch {
-      // Ignore storage quota errors
+    setMessages(loadUserHistory(userId))
+  }, [userId])
+
+  useEffect(() => {
+    if (userId) {
+      try {
+        sessionStorage.setItem(`${HISTORY_KEY_PREFIX}${userId}`, JSON.stringify(messages.slice(-30)))
+      } catch {
+        // Ignore storage quota errors
+      }
     }
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, sending])
+  }, [messages, sending, userId])
+
+  const handleLanguageChange = (nextLang: string) => {
+    setLanguage(nextLang)
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLang)
+  }
 
   const speakText = (text: string) => {
     if (!ttsEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return
@@ -143,7 +253,7 @@ export function AiChatPage() {
   }
 
   const sendMessage = async (textToSend: string, isRetry = false) => {
-    const trimmed = textToSend.trim()
+    const trimmed = toSafeText(textToSend).trim()
     if (!trimmed || sending) return
 
     const historyPayload = messages
@@ -165,22 +275,52 @@ export function AiChatPage() {
         language_hint: language,
         history: historyPayload,
       })
-      const d = res.data as {
-        answer?: string
-        cards?: AiCard[]
-        actions?: AiAction[]
-        suggestions?: string[]
+
+      if (res && ((res.status as unknown) === false || res.success === false)) {
+        const errMsg = toSafeText(res.message) || 'Unable to generate a response right now.'
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `e-${Date.now()}`,
+            role: 'assistant',
+            text: errMsg,
+            isError: true,
+            retryPrompt: trimmed,
+          },
+        ])
+        return
       }
-      const answer = d?.answer || 'I could not generate a response right now.'
+
+      const d = (res?.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
+      const answer = toSafeText(d.answer ?? d.reply ?? d.message).trim()
+
+      if (!answer) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `e-${Date.now()}`,
+            role: 'assistant',
+            text: 'Dukaan Mitra returned an empty reply. Please try again.',
+            isError: true,
+            retryPrompt: trimmed,
+          },
+        ])
+        return
+      }
+
+      const cards = normalizeCards(d.cards)
+      const actions = normalizeActions(d.actions)
+      const suggestions = normalizeSuggestions(d.suggestions)
+
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
           text: answer,
-          cards: d?.cards,
-          actions: d?.actions,
-          suggestions: d?.suggestions,
+          cards,
+          actions,
+          suggestions,
         },
       ])
       speakText(answer)
@@ -241,14 +381,14 @@ export function AiChatPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    sendMessage(input)
+    void sendMessage(input)
   }
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <BoldCard className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-blue)] text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-blue)] text-white">
             <Bot className="h-5 w-5" />
           </div>
           <div>
@@ -261,7 +401,7 @@ export function AiChatPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-28">
-            <BoldSelect value={language} onChange={(e) => setLanguage(e.target.value)}>
+            <BoldSelect value={language} onChange={(e) => handleLanguageChange(e.target.value)}>
               {LANGUAGES.map((l) => (
                 <option key={l.value} value={l.value}>
                   {l.label}
@@ -282,7 +422,7 @@ export function AiChatPage() {
               type="button"
               onClick={() => {
                 setMessages([])
-                sessionStorage.removeItem(HISTORY_KEY)
+                if (userId) sessionStorage.removeItem(`${HISTORY_KEY_PREFIX}${userId}`)
               }}
               title="Clear conversation"
               className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] text-[#E5484D]"
@@ -305,7 +445,7 @@ export function AiChatPage() {
                   <button
                     key={prompt}
                     type="button"
-                    onClick={() => sendMessage(prompt)}
+                    onClick={() => void sendMessage(prompt)}
                     className="cursor-pointer rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-pale-blue)]/50 px-3 py-2 text-xs font-bold hover:bg-[#FFC93C] hover:text-[#0B1230]"
                   >
                     {prompt}
@@ -336,7 +476,7 @@ export function AiChatPage() {
                         size="sm"
                         variant="secondary"
                         leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-                        onClick={() => sendMessage(m.retryPrompt!, true)}
+                        onClick={() => void sendMessage(m.retryPrompt!, true)}
                       >
                         Retry
                       </BoldButton>
@@ -356,7 +496,7 @@ export function AiChatPage() {
                               <StatusBadge label={card.badge || card.status || ''} tone="info" />
                             )}
                           </div>
-                          {card.value != null && (
+                          {card.value && (
                             <div className="mt-1 text-sm font-bold text-[var(--ss-blue)]">
                               {card.value}
                             </div>
@@ -380,7 +520,7 @@ export function AiChatPage() {
                           variant="brand"
                           rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
                           onClick={() =>
-                            navigate(resolveActionRoute(act.target, act.product_id ?? act.productId))
+                            navigate(resolveActionRoute(act.target, act.product_id))
                           }
                         >
                           {act.label || 'Open'}
@@ -392,14 +532,14 @@ export function AiChatPage() {
 
                 {m.suggestions && m.suggestions.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {m.suggestions.map((s) => (
+                    {m.suggestions.map((s, idx) => (
                       <button
-                        key={s}
+                        key={`${s.label}-${idx}`}
                         type="button"
-                        onClick={() => sendMessage(s)}
-                        className="cursor-pointer rounded-lg border border-[var(--ss-border)] bg-[var(--ss-card)] px-2.5 py-1 text-[11px] font-bold hover:bg-[#DCE6FF] hover:text-[#0B1230]"
+                        onClick={() => void sendMessage(s.message)}
+                        className="cursor-pointer rounded-lg border border-[var(--ss-border)] bg-[var(--ss-card)] px-2.5 py-1.5 text-xs font-bold hover:bg-[#DCE6FF] hover:text-[#0B1230]"
                       >
-                        {s}
+                        {s.label}
                       </button>
                     ))}
                   </div>
@@ -419,7 +559,7 @@ export function AiChatPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="flex items-end gap-2">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <BoldInput
               placeholder="Ask Dukaan Mitra..."
               value={input}

@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Bot, Home, Package, Sparkles, User } from 'lucide-react'
 import { SkeletonCard, SkeletonTable } from '../components'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { notificationService } from '../services'
 import { Navbar } from './Navbar'
 import { Sidebar } from './Sidebar'
@@ -119,9 +120,11 @@ export function MainLayout() {
         <Navbar onMenuClick={() => setSidebarOpen(true)} unreadCount={unreadCount} />
 
         <main className="mx-auto w-full max-w-[1320px] flex-1 scroll-pt-20 px-3 py-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8 lg:pb-10">
-          <Suspense fallback={<OutletFallback />}>
-            <Outlet />
-          </Suspense>
+          <ErrorBoundary resetKey={pathname}>
+            <Suspense fallback={<OutletFallback />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 

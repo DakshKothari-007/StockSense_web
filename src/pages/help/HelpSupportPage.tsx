@@ -60,6 +60,11 @@ const FAQ_ITEMS: FaqItem[] = [
     answer:
       'Open Profile and tap Delete account. Enter your current password, type DELETE to confirm, and tap Delete permanently to remove your shop account and all store data.',
   },
+  {
+    question: 'How does shop location work?',
+    answer:
+      'Shop location is optional, asked only on request when you tap Use my current location, and only the area and city text is saved.',
+  },
 ]
 
 function detectBrowserName(): string {

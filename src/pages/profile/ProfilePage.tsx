@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Edit, Eye, EyeOff, KeyRound, LogOut, Settings, Sparkles, Store, Trash2, User } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, BoldInput, BoldSelect, StatusBadge, useToast } from '../../components'
+import { LocationFieldWithPicker } from '../../components/LocationFieldWithPicker'
 import { authService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
 import { normalizeApiError } from '../../utils/apiError'
@@ -200,9 +201,28 @@ export function ProfilePage() {
                 <span className="text-[var(--ss-muted)]">Shop Name</span>
                 <span className="text-right font-bold">{user?.shop_name || '—'}</span>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[var(--ss-muted)]">Location</span>
-                <span className="text-right font-bold">{user?.location || '—'}</span>
+                {user?.location ? (
+                  <span className="text-right font-bold">{user.location}</span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[var(--ss-muted)]">Not set</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShopName(user?.shop_name || '')
+                        setLocation('')
+                        setStoreType(user?.store_type || STORE_TYPES[0])
+                        setGstin(user?.gstin || '')
+                        setEditShopOpen(true)
+                      }}
+                      className="cursor-pointer font-bold text-[var(--ss-blue)] hover:underline"
+                    >
+                      Add location
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-[var(--ss-muted)]">Store Type</span>
@@ -295,7 +315,7 @@ export function ProfilePage() {
       <BoldDialog open={editShopOpen} onClose={() => setEditShopOpen(false)} title="Edit Store Details">
         <form onSubmit={handleSaveShop} className="space-y-3.5">
           <BoldInput label="Shop Name" value={shopName} onChange={(e) => setShopName(e.target.value)} required />
-          <BoldInput label="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
+          <LocationFieldWithPicker value={location} onChange={setLocation} />
           <BoldSelect label="Store Type" value={storeType} onChange={(e) => setStoreType(e.target.value)}>
             {STORE_TYPES.map((t) => (
               <option key={t} value={t}>
