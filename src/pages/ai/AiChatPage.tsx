@@ -11,17 +11,25 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { BoldButton, BoldCard, BoldInput, BoldSelect, StatusBadge } from '../../components'
+import { BoldButton, BoldCard, BoldInput, BoldSelect, StatusBadge, type StatusTone } from '../../components'
+import { ProductAvatar } from '../../components/ProductAvatar'
 import { aiService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
 import { normalizeApiError } from '../../utils/apiError'
+import { fetchProductIconMap, type ProductIconMeta } from '../../utils/productIconLookup'
 
 interface AiCard {
-  title?: string
+  product_id?: number
+  name: string
+  sku?: string
+  units_left?: number
+  avg_daily_sales?: number
+  price?: number
+  min_stock?: number
+  status?: string
+  badge?: string
   subtitle?: string
   value?: string
-  badge?: string
-  status?: string
 }
 
 interface AiAction {
@@ -95,17 +103,69 @@ function normalizeSuggestions(raw: unknown): AiSuggestion[] {
   return out
 }
 
+function toOptionalNumber(val: unknown): number | undefined {
+  if (typeof val === 'number' && Number.isFinite(val)) return val
+  if (typeof val === 'string' && val.trim() !== '') {
+    const parsed = Number(val)
+    if (Number.isFinite(parsed)) return parsed
+  }
+  return undefined
+}
+
 function normalizeCards(raw: unknown): AiCard[] {
   if (!Array.isArray(raw)) return []
-  return raw
-    .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
-    .map((c) => ({
-      title: toSafeText(c.title) || undefined,
+  const result: AiCard[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const c = item as Record<string, unknown>
+    const name = toSafeText(c.name) || toSafeText(c.title)
+    if (!name) continue
+    result.push({
+      product_id: toOptionalNumber(c.product_id ?? c.id),
+      name,
+      sku: toSafeText(c.sku) || undefined,
+      units_left: toOptionalNumber(c.units_left ?? c.stock_qty),
+      avg_daily_sales: toOptionalNumber(c.avg_daily_sales),
+      price: toOptionalNumber(c.price),
+      min_stock: toOptionalNumber(c.min_stock),
+      status: toSafeText(c.status) || undefined,
+      badge: toSafeText(c.badge) || undefined,
       subtitle: toSafeText(c.subtitle) || undefined,
       value: toSafeText(c.value) || undefined,
-      badge: toSafeText(c.badge) || undefined,
-      status: toSafeText(c.status) || undefined,
-    }))
+    })
+  }
+  return result
+}
+
+function getCardStatusDisplay(card: AiCard): { label: string; tone: StatusTone } | null {
+  const raw = (card.badge || card.status || '').trim()
+  if (!raw) return null
+  const upper = raw.toUpperCase()
+  if (upper.includes('OUT OF STOCK') || upper.includes('DEAD STOCK')) {
+    return { label: upper, tone: 'out_of_stock' }
+  }
+  if (upper.includes('LOW STOCK') || upper.includes('SLOW MOVING') || upper.includes('REORDER')) {
+    return { label: upper, tone: 'low_stock' }
+  }
+  if (upper.includes('TOP SELLER') || upper.includes('IN STOCK') || upper.includes('FAST MOVING')) {
+    return { label: upper, tone: 'in_stock' }
+  }
+  return { label: upper, tone: 'info' }
+}
+
+function formatCardSubtitle(card: AiCard): string | undefined {
+  if (card.units_left !== undefined) {
+    const unitsText = `${card.units_left} ${card.units_left === 1 ? 'unit' : 'units'} left`
+    if (card.avg_daily_sales !== undefined && card.avg_daily_sales > 0) {
+      const rate =
+        card.avg_daily_sales >= 1
+          ? Math.trunc(card.avg_daily_sales)
+          : Number(card.avg_daily_sales.toFixed(2))
+      return `${unitsText} · sells ${rate} a day`
+    }
+    return unitsText
+  }
+  return card.subtitle
 }
 
 function normalizeActions(raw: unknown): AiAction[] {
@@ -222,6 +282,21 @@ export function AiChatPage() {
   const [ttsEnabled, setTtsEnabled] = useState(false)
   const [listening, setListening] = useState(false)
   const [sending, setSending] = useState(false)
+  const [iconMap, setIconMap] = useState<Record<number, ProductIconMeta>>({})
+
+  useEffect(() => {
+    if (!userId) {
+      setIconMap({})
+      return
+    }
+    let cancelled = false
+    fetchProductIconMap().then((map) => {
+      if (!cancelled) setIconMap(map)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
 
   // Reload user-scoped history whenever logged-in user changes
   useEffect(() => {
@@ -484,30 +559,61 @@ export function AiChatPage() {
                   )}
 
                   {m.cards && m.cards.length > 0 && (
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                      {m.cards.map((card, idx) => (
-                        <div
-                          key={idx}
-                          className="rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] p-2.5 text-xs"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="font-bold">{card.title || 'Item'}</span>
-                            {(card.badge || card.status) && (
-                              <StatusBadge label={card.badge || card.status || ''} tone="info" />
+                    <div className="mt-3 overflow-hidden rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] divide-y divide-[var(--ss-border)]/15">
+                      {m.cards.map((card, idx) => {
+                        const statusInfo = getCardStatusDisplay(card)
+                        const subtitle = formatCardSubtitle(card)
+                        const iconMeta = card.product_id ? iconMap[card.product_id] : undefined
+                        const isClickable = Boolean(card.product_id && card.product_id > 0)
+                        const rowContent = (
+                          <>
+                            <ProductAvatar
+                              name={card.name}
+                              category={iconMeta?.category}
+                              iconKey={iconMeta?.icon_key}
+                              size="sm"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-xs font-bold text-[var(--ss-ink)]">
+                                {card.name}
+                              </div>
+                              {subtitle && (
+                                <div className="mt-0.5 text-[11px] text-[var(--ss-muted)]">
+                                  {subtitle}
+                                </div>
+                              )}
+                              {card.value && (
+                                <div className="mt-0.5 text-xs font-bold text-[var(--ss-blue)]">
+                                  {card.value}
+                                </div>
+                              )}
+                            </div>
+                            {statusInfo && (
+                              <div className="shrink-0">
+                                <StatusBadge label={statusInfo.label} tone={statusInfo.tone} />
+                              </div>
                             )}
+                          </>
+                        )
+
+                        return isClickable ? (
+                          <button
+                            key={card.product_id ?? idx}
+                            type="button"
+                            onClick={() => navigate(`/inventory/${card.product_id}`)}
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--ss-pale-blue)]/40"
+                          >
+                            {rowContent}
+                          </button>
+                        ) : (
+                          <div
+                            key={idx}
+                            className="flex items-center gap-2.5 px-3 py-2.5"
+                          >
+                            {rowContent}
                           </div>
-                          {card.value && (
-                            <div className="mt-1 text-sm font-bold text-[var(--ss-blue)]">
-                              {card.value}
-                            </div>
-                          )}
-                          {card.subtitle && (
-                            <div className="mt-0.5 text-[11px] text-[var(--ss-muted)]">
-                              {card.subtitle}
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   )}
 
