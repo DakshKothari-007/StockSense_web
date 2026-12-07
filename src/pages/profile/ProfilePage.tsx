@@ -163,14 +163,28 @@ export function ProfilePage() {
           </div>
         </div>
 
-        <BoldButton
-          size="sm"
-          variant="secondary"
-          leftIcon={<Sparkles className="h-4 w-4" />}
-          onClick={() => navigate('/profile/avatar')}
-        >
-          Customize Avatar
-        </BoldButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <BoldButton
+            size="sm"
+            variant="secondary"
+            leftIcon={<Edit className="h-3.5 w-3.5" />}
+            onClick={() => {
+              setFullName(user?.full_name || '')
+              setEmail(user?.email || '')
+              setEditUserOpen(true)
+            }}
+          >
+            Edit
+          </BoldButton>
+          <BoldButton
+            size="sm"
+            variant="secondary"
+            leftIcon={<Sparkles className="h-4 w-4" />}
+            onClick={() => navigate('/profile/avatar')}
+          >
+            Customize Avatar
+          </BoldButton>
+        </div>
       </BoldCard>
 
       <div className="grid items-stretch gap-6 md:grid-cols-2">
@@ -243,18 +257,6 @@ export function ProfilePage() {
                 <User className="h-4 w-4 text-[var(--ss-blue)]" />
                 <span>Account & Security</span>
               </div>
-              <BoldButton
-                size="sm"
-                variant="secondary"
-                leftIcon={<Edit className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  setFullName(user?.full_name || '')
-                  setEmail(user?.email || '')
-                  setEditUserOpen(true)
-                }}
-              >
-                Edit
-              </BoldButton>
             </div>
 
             <div className="flex flex-wrap gap-2.5">
