@@ -183,6 +183,26 @@ export function DashboardPage() {
 
   const salesPoints = summary.sales.daily_sales_points.slice(-14)
   const maxSalesAmount = Math.max(...salesPoints.map((p) => p.amount), 1)
+  const defaultChartPoint =
+    salesPoints.find((p) => p.is_current_day) ?? salesPoints[salesPoints.length - 1] ?? null
+  const displayChartPoint = activeChartPoint ?? defaultChartPoint
+
+  const formatTrendBarLabel = (pt: { date: string; day_label: string }, idx: number) => {
+    const parts = (pt.date || '').split('-')
+    const dayNum = parts.length === 3 ? Number(parts[2]) : NaN
+    if (Number.isFinite(dayNum) && dayNum > 0) {
+      if (idx === 0 || dayNum === 1) {
+        const monthPart = pt.day_label?.trim().split(/\s+/)[1]
+        if (monthPart) return `${dayNum} ${monthPart}`
+        const parsed = new Date(`${pt.date}T00:00:00`)
+        if (!Number.isNaN(parsed.getTime())) {
+          return `${dayNum} ${parsed.toLocaleString('en-US', { month: 'short' })}`
+        }
+      }
+      return String(dayNum)
+    }
+    return pt.day_label
+  }
 
   const topProductColumns: TableColumn<TopSellingProduct>[] = [
     {
@@ -305,15 +325,15 @@ export function DashboardPage() {
 
       {/* Charts Row: Daily Sales Trend + Category Breakdown */}
       <div className="grid gap-5 lg:grid-cols-3 lg:gap-6">
-        <BoldCard className="min-w-0 space-y-4 lg:col-span-2">
+        <BoldCard className="min-w-0 self-start space-y-3 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h3 className="text-base font-bold">Daily Sales Trend (Last 14 Days)</h3>
-              <p className="text-xs text-[var(--ss-muted)]">
-                {activeChartPoint
-                  ? `${activeChartPoint.day_label}: ${formatINR(activeChartPoint.amount)} (${activeChartPoint.bills_count} ${pluralize(activeChartPoint.bills_count, 'bill')})`
-                  : 'Real bill totals from your store database'}
-              </p>
+              {displayChartPoint && (
+                <p className="text-xs text-[var(--ss-muted)]">
+                  {`${displayChartPoint.day_label}: ${formatINR(displayChartPoint.amount)} (${displayChartPoint.bills_count} ${pluralize(displayChartPoint.bills_count, 'bill')})`}
+                </p>
+              )}
             </div>
             <BoldButton
               size="sm"
@@ -326,51 +346,50 @@ export function DashboardPage() {
           </div>
 
           {salesPoints.length === 0 ? (
-            <div className="py-10 text-center text-sm text-[var(--ss-muted)]">
+            <div className="py-8 text-center text-sm text-[var(--ss-muted)]">
               No sales recorded in this period yet.
             </div>
           ) : (
-            <div className="w-full overflow-x-auto pb-1">
-              <div className="flex h-48 w-full items-end gap-1 pt-4 sm:gap-2">
-                {salesPoints.map((pt, idx) => {
-                  const heightPct = pt.amount > 0 ? Math.max((pt.amount / maxSalesAmount) * 100, 8) : 3
-                  const isSelected = activeChartPoint?.date === pt.date
-                  const showOnMobile = idx === 0 || idx === salesPoints.length - 1 || idx % 2 === 0
-                  return (
-                    <button
-                      key={pt.date}
-                      type="button"
-                      onMouseEnter={() => setActiveChartPoint(pt)}
-                      onMouseLeave={() => setActiveChartPoint(null)}
-                      onClick={() =>
-                        setActiveChartPoint((prev) => (prev?.date === pt.date ? null : pt))
-                      }
-                      title={`${pt.day_label}: ${formatINR(pt.amount)} (${pt.bills_count} ${pluralize(pt.bills_count, 'bill')})`}
-                      className="group flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1.5 focus:outline-none"
-                    >
-                      <div className="flex h-36 w-full items-end">
-                        <div
-                          style={{ height: `${heightPct}%` }}
-                          className={`w-full rounded-t-md border-2 border-[var(--ss-border)] transition-all sm:rounded-t-lg ${isSelected
-                            ? 'bg-[#FFC93C]'
-                            : pt.is_current_day
-                              ? 'bg-[#FFC93C]/90'
-                              : pt.amount > 0
-                                ? 'bg-[var(--ss-blue)] group-hover:brightness-110'
-                                : 'bg-[var(--ss-ink)]/10'
-                            }`}
-                        />
-                      </div>
-                      <span
-                        className={`h-4 w-full truncate text-center text-[10px] font-semibold text-[var(--ss-muted)] ${showOnMobile ? 'block' : 'hidden sm:block'
+            <div className="flex w-full items-end gap-1 pt-1 sm:gap-2">
+              {salesPoints.map((pt, idx) => {
+                const heightPct = pt.amount > 0 ? Math.max((pt.amount / maxSalesAmount) * 100, 8) : 3
+                const isSelected = activeChartPoint?.date === pt.date
+                const showOnMobile = idx === 0 || idx === salesPoints.length - 1 || idx % 2 === 0
+                const barLabel = formatTrendBarLabel(pt, idx)
+                return (
+                  <button
+                    key={pt.date}
+                    type="button"
+                    onMouseEnter={() => setActiveChartPoint(pt)}
+                    onMouseLeave={() => setActiveChartPoint(null)}
+                    onClick={() =>
+                      setActiveChartPoint((prev) => (prev?.date === pt.date ? null : pt))
+                    }
+                    title={`${pt.day_label}: ${formatINR(pt.amount)} (${pt.bills_count} ${pluralize(pt.bills_count, 'bill')})`}
+                    className="group flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1.5 focus:outline-none"
+                  >
+                    <div className="flex h-[200px] w-full items-end sm:h-[260px]">
+                      <div
+                        style={{ height: `${heightPct}%` }}
+                        className={`w-full rounded-t-md border-2 border-[var(--ss-border)] transition-all sm:rounded-t-lg ${isSelected
+                          ? 'bg-[#FFC93C]'
+                          : pt.is_current_day
+                            ? 'bg-[#FFC93C]/90'
+                            : pt.amount > 0
+                              ? 'bg-[var(--ss-blue)] group-hover:brightness-110'
+                              : 'bg-[var(--ss-ink)]/10'
                           }`}
-                      >
-                        {pt.day_label}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+                      />
+                    </div>
+                    <span
+                      className={`whitespace-nowrap text-center text-[9.5px] font-semibold leading-tight text-[var(--ss-muted)] sm:text-[10px] ${showOnMobile ? 'block' : 'hidden sm:block'
+                        }`}
+                    >
+                      {barLabel}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           )}
         </BoldCard>
