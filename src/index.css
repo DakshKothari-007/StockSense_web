@@ -67,7 +67,6 @@
     opacity: 0;
     transform: translateY(8px) scale(0.98);
   }
-
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -79,7 +78,6 @@
     opacity: 0;
     transform: translateX(16px);
   }
-
   to {
     opacity: 1;
     transform: translateX(0);
@@ -133,7 +131,6 @@
   .ss-liquid-nav {
     background: rgba(255, 248, 232, 0.96);
   }
-
   :root.dark .ss-liquid-nav {
     background: rgba(16, 24, 62, 0.96);
   }
@@ -148,7 +145,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .ss-liquid-pill,
   .ss-liquid-pill--animated {
     transition: none !important;
@@ -171,7 +167,7 @@
     overflow: visible !important;
   }
 
-  body>*:not(#ss-print-receipt) {
+  body > *:not(#ss-print-receipt) {
     display: none !important;
   }
 
