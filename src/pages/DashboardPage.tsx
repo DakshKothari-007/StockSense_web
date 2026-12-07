@@ -176,7 +176,10 @@ export function DashboardPage() {
 
   const storeName = summary.store.name || user?.shop_name || 'Your Store'
   const storeLocation = summary.store.location || user?.location || ''
-  const alertTotal = summary.inventory.low_stock_count + summary.inventory.out_of_stock_count
+  const alertTotal =
+    summary.inventory.low_stock_count +
+    summary.inventory.out_of_stock_count +
+    summary.inventory.slow_moving_count
 
   const salesPoints = summary.sales.daily_sales_points.slice(-14)
   const maxSalesAmount = Math.max(...salesPoints.map((p) => p.amount), 1)
@@ -265,7 +268,7 @@ export function DashboardPage() {
       </BoldCard>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Today's Sales"
           value={formatINR(summary.sales.today_sales_amount, false)}
@@ -348,21 +351,19 @@ export function DashboardPage() {
                       <div className="flex h-36 w-full items-end">
                         <div
                           style={{ height: `${heightPct}%` }}
-                          className={`w-full rounded-t-md border-2 border-[var(--ss-border)] transition-all sm:rounded-t-lg ${
-                            isSelected
-                              ? 'bg-[#FFC93C]'
-                              : pt.is_current_day
-                                ? 'bg-[#FFC93C]/90'
-                                : pt.amount > 0
-                                  ? 'bg-[var(--ss-blue)] group-hover:brightness-110'
-                                  : 'bg-[var(--ss-ink)]/10'
-                          }`}
+                          className={`w-full rounded-t-md border-2 border-[var(--ss-border)] transition-all sm:rounded-t-lg ${isSelected
+                            ? 'bg-[#FFC93C]'
+                            : pt.is_current_day
+                              ? 'bg-[#FFC93C]/90'
+                              : pt.amount > 0
+                                ? 'bg-[var(--ss-blue)] group-hover:brightness-110'
+                                : 'bg-[var(--ss-ink)]/10'
+                            }`}
                         />
                       </div>
                       <span
-                        className={`h-4 w-full truncate text-center text-[10px] font-semibold text-[var(--ss-muted)] ${
-                          showOnMobile ? 'block' : 'hidden sm:block'
-                        }`}
+                        className={`h-4 w-full truncate text-center text-[10px] font-semibold text-[var(--ss-muted)] ${showOnMobile ? 'block' : 'hidden sm:block'
+                          }`}
                       >
                         {pt.day_label}
                       </span>
