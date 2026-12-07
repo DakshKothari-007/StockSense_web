@@ -70,20 +70,30 @@ export function StatCard({
   const mutedTextClass = tone === 'yellow' ? 'text-[#0B1230]/75' : 'text-[var(--ss-muted)]'
 
   return (
-    <BoldCard tone={tone} onClick={onClick} className="flex flex-col justify-between gap-1.5 sm:gap-2.5">
-      <div className="flex items-start justify-between gap-2">
-        <span className={`text-xs font-bold uppercase tracking-wider ${mutedTextClass}`}>
+    <BoldCard
+      tone={tone}
+      onClick={onClick}
+      className="flex h-full min-w-0 flex-col justify-between gap-2 p-3 sm:gap-2.5 sm:p-4 xl:p-5"
+    >
+      <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+        <span className={`min-w-0 text-[11px] font-bold uppercase leading-snug tracking-wider sm:text-xs ${mutedTextClass}`}>
           {label}
         </span>
         {icon && (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] text-[var(--ss-ink)] sm:h-9 sm:w-9">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] text-[var(--ss-ink)] sm:h-8 sm:w-8">
             {icon}
           </div>
         )}
       </div>
-      <div>
-        <div className="text-[clamp(1.35rem,3vw,1.875rem)] font-bold leading-tight tracking-tight">{value}</div>
-        {subtitle && <div className={`mt-0.5 text-xs font-medium ${mutedTextClass}`}>{subtitle}</div>}
+      <div className="min-w-0">
+        <div className="whitespace-nowrap text-[clamp(1.05rem,1.75vw,1.65rem)] font-bold leading-tight tracking-tight tabular-nums">
+          {value}
+        </div>
+        {subtitle && (
+          <div className={`mt-0.5 text-[11px] font-medium leading-snug sm:text-xs ${mutedTextClass}`}>
+            {subtitle}
+          </div>
+        )}
       </div>
     </BoldCard>
   )
