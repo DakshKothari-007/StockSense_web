@@ -46,7 +46,7 @@ interface SalesSummaryData {
 
 export function SalesAnalyticsPage() {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, isStaff } = useAuth()
   const { showToast } = useToast()
 
   const [period, setPeriod] = useState('30_days')
@@ -106,6 +106,15 @@ export function SalesAnalyticsPage() {
     { key: 'bill_no', header: 'Bill No', render: (b) => <span className="font-mono font-bold">{b.bill_no}</span> },
     { key: 'date', header: 'Date', render: (b) => formatDateTime(b.sale_date) },
     {
+      key: 'billed_by',
+      header: 'Billed By',
+      render: (b) => (
+        <span className="text-xs font-semibold">
+          {`Billed by ${b.billed_by || b.staff_name || 'Owner'}`}
+        </span>
+      ),
+    },
+    {
       key: 'discount',
       header: 'Bundle Discount',
       align: 'right',
@@ -126,15 +135,17 @@ export function SalesAnalyticsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sales Analytics"
+        title={isStaff ? 'Bills & Receipts' : 'Sales Analytics'}
         subtitle={user?.shop_name || 'Revenue trends, bills & receipts'}
         actions={
           <>
-            <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-1.5 text-xs font-bold shadow-[3px_3px_0px_var(--ss-shadow)] transition-all hover:bg-[var(--ss-pale-blue)]/40">
-              <Upload className="h-4 w-4" />
-              <span>{importing ? 'Importing...' : 'Import Sales CSV'}</span>
-              <input type="file" accept=".csv" className="hidden" disabled={importing} onChange={handleImportSales} />
-            </label>
+            {!isStaff && (
+              <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-1.5 text-xs font-bold shadow-[3px_3px_0px_var(--ss-shadow)] transition-all hover:bg-[var(--ss-pale-blue)]/40">
+                <Upload className="h-4 w-4" />
+                <span>{importing ? 'Importing...' : 'Import Sales CSV'}</span>
+                <input type="file" accept=".csv" className="hidden" disabled={importing} onChange={handleImportSales} />
+              </label>
+            )}
             <BoldButton
               size="sm"
               leftIcon={<Plus className="h-4 w-4" />}

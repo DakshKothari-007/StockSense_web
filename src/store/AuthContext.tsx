@@ -5,12 +5,16 @@ import { ENV } from '../utils/env'
 import type { AvatarCode } from '../utils/avatarUrl'
 
 const USER_STORAGE_KEY = 'stocksense_user_profile'
+export const SESSION_EXPIRED_MSG_KEY = 'stocksense_session_expired_msg'
 
 export type AuthUser = StoreProfile & { avatar?: AvatarCode | null }
+export type AuthRole = 'owner' | 'staff'
 
 interface AuthContextValue {
   token: string | null
   user: AuthUser | null
+  role: AuthRole
+  isStaff: boolean
   isAuthenticated: boolean
   isBootstrapping: boolean
   setSession: (token: string, user: AuthUser) => void
@@ -69,11 +73,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setSession = useCallback((nextToken: string, nextUser: AuthUser) => {
     skipNextHydrateRef.current = true
     setUser((prev) => {
-      if (prev?.id && prev.id !== nextUser.id) {
+      if (
+        prev &&
+        (prev.id !== nextUser.id ||
+          (prev.role || 'owner').toLowerCase() !== (nextUser.role || 'owner').toLowerCase() ||
+          (prev.staff_id ?? null) !== (nextUser.staff_id ?? null))
+      ) {
         clearPerUserBrowserStorage()
       }
       return nextUser
     })
+    sessionStorage.removeItem(SESSION_EXPIRED_MSG_KEY)
     setStoredToken(nextToken)
     writeCachedUser(nextUser)
     setToken(nextToken)
@@ -86,6 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     if (!getStoredToken()) return
+    const meRes = await authService.getMe()
+    const meUser = meRes.data
+    if (meUser) {
+      updateUser(meUser)
+      if ((meUser.role || 'owner').toLowerCase() === 'staff') {
+        return
+      }
+    }
     const res = await authService.getProfile()
     const profile = res.user ?? res.profile ?? res.data
     if (profile) {
@@ -116,6 +134,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     registerUnauthorizedHandler(() => {
       clearLocalSession()
+      try {
+        sessionStorage.setItem(SESSION_EXPIRED_MSG_KEY, 'Your session expired. Please sign in again.')
+      } catch {
+        // Ignore storage access errors
+      }
     })
   }, [clearLocalSession])
 
@@ -144,11 +167,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [token, refreshProfile])
 
+  const role: AuthRole = (user?.role || 'owner').toLowerCase() === 'staff' ? 'staff' : 'owner'
+  const isStaff = role === 'staff'
+
   return (
     <AuthContext.Provider
       value={{
         token,
         user,
+        role,
+        isStaff,
         isAuthenticated: Boolean(token),
         isBootstrapping,
         setSession,

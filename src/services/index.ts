@@ -1,4 +1,12 @@
-export { aiApiClient, apiClient, getStoredToken, importApiClient, registerUnauthorizedHandler, setStoredToken } from './api'
+export {
+  aiApiClient,
+  apiClient,
+  getStoredToken,
+  importApiClient,
+  registerForbiddenHandler,
+  registerUnauthorizedHandler,
+  setStoredToken,
+} from './api'
 export { aiService } from './aiService'
 export { authService } from './authService'
 export { dashboardService } from './dashboardService'
@@ -10,3 +18,4 @@ export { offersService } from './offersService'
 export { reorderService } from './reorderService'
 export { salesService } from './salesService'
 export { settingsService } from './settingsService'
+export { staffService } from './staffService'

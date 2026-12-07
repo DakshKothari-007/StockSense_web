@@ -7,7 +7,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
-  const { isAuthenticated, isBootstrapping, user } = useAuth()
+  const { isAuthenticated, isBootstrapping, user, isStaff } = useAuth()
   const location = useLocation()
 
   if (isBootstrapping) {
@@ -27,7 +27,7 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
     const userRole = (user?.role || 'Owner').toLowerCase()
     const permitted = allowedRoles.some((r) => r.toLowerCase() === userRole)
     if (!permitted) {
-      return <Navigate to="/" replace />
+      return <Navigate to={isStaff ? '/home' : '/'} replace />
     }
   }
 

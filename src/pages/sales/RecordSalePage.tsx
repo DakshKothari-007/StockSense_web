@@ -14,7 +14,7 @@ import { formatINR } from '../../utils/formatters'
 
 export function RecordSalePage() {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, isStaff } = useAuth()
   const { showToast } = useToast()
   const {
     billNo,
@@ -126,11 +126,17 @@ export function RecordSalePage() {
 
       const data = res.data as Partial<ReceiptBillData> | undefined
       const savedBillNo = data?.bill_no || billNo
+      const resolvedStaffName =
+        data?.billed_by ||
+        data?.staff_name ||
+        (isStaff ? user?.name || user?.full_name || 'Staff' : null)
       setReceiptBill({
         bill_no: savedBillNo,
         sale_date: data?.sale_date || new Date().toISOString(),
         total_amount: Number(data?.total_amount ?? displayTotal),
         bundle_discount: Number(data?.bundle_discount ?? bundleDiscount),
+        staff_name: resolvedStaffName,
+        billed_by: resolvedStaffName ?? 'Owner',
         items:
           data?.items && data.items.length > 0
             ? data.items
@@ -156,8 +162,8 @@ export function RecordSalePage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <BoldCard className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-5">
+      <BoldCard className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">
             {user?.shop_name || 'Store POS'} · New Bill
@@ -255,9 +261,9 @@ export function RecordSalePage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         {/* Bill Items */}
-        <div className="space-y-3 lg:col-span-2">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
           {items.length === 0 ? (
             <BoldCard className="space-y-4 py-10 text-center">
               <h3 className="text-base font-bold">Add a product to start a bill</h3>
@@ -276,18 +282,18 @@ export function RecordSalePage() {
           ) : (
             <>
               {items.map((item) => (
-                <BoldCard key={item.productId} className="flex items-center justify-between gap-3 p-4">
-                  <div className="flex min-w-0 items-center gap-3">
+                <BoldCard key={item.productId} className="flex min-w-0 items-center justify-between gap-2 p-3 sm:gap-3 sm:p-4">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                     <ProductAvatar name={item.name} category={item.category} iconKey={item.iconKey} size="sm" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-bold">{item.name}</div>
-                      <div className="text-xs text-[var(--ss-muted)]">
+                      <div className="truncate text-xs text-[var(--ss-muted)]">
                         {formatINR(item.unitPrice)} · {item.availableStock} in stock
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => decrementQuantity(item.productId)}
@@ -323,7 +329,7 @@ export function RecordSalePage() {
         </div>
 
         {/* Summary & Bundle Offers */}
-        <BoldCard className="h-fit space-y-4">
+        <BoldCard className="h-fit min-w-0 space-y-4">
           <h3 className="text-base font-bold">Bill Summary</h3>
 
           {appliedOffers.length > 0 && (

@@ -1,5 +1,5 @@
-import { Printer } from 'lucide-react'
-import { BoldButton, BoldDialog } from './index'
+import { Printer, Share2 } from 'lucide-react'
+import { BoldButton, BoldDialog, useToast } from './index'
 import { ProductAvatar } from './ProductAvatar'
 import { formatDateTime, formatINR } from '../utils/formatters'
 
@@ -18,6 +18,8 @@ export interface ReceiptBillData {
   sale_date?: string
   total_amount: number
   bundle_discount?: number
+  staff_name?: string | null
+  billed_by?: string | null
   items?: ReceiptLineItem[]
 }
 
@@ -29,10 +31,41 @@ interface BillReceiptDialogProps {
 }
 
 export function BillReceiptDialog({ bill, shopName, gstin, onClose }: BillReceiptDialogProps) {
+  const { showToast } = useToast()
   if (!bill) return null
 
   const items = bill.items ?? []
   const discount = Number(bill.bundle_discount ?? 0)
+  const billedBy = bill.billed_by || bill.staff_name || 'Owner'
+
+  const handleShare = async () => {
+    const lines = [
+      `${shopName || 'StockSense Store'}`,
+      `Bill: ${bill.bill_no}`,
+      `Date: ${formatDateTime(bill.sale_date)}`,
+      `Billed by: ${billedBy}`,
+      '---',
+      ...items.map(
+        (it) =>
+          `${it.name || it.product_name || 'Item'} x${it.quantity} = ${formatINR(it.line_total ?? it.quantity * it.unit_price)}`
+      ),
+      '---',
+      `Total: ${formatINR(bill.total_amount)}`,
+    ]
+    const text = lines.join('\n')
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Receipt ${bill.bill_no}`, text })
+        return
+      }
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text)
+        showToast({ type: 'success', title: 'Receipt copied', message: 'Shareable receipt text copied to clipboard.' })
+      }
+    } catch {
+      // User cancelled share sheet
+    }
+  }
 
   return (
     <BoldDialog
@@ -43,6 +76,14 @@ export function BillReceiptDialog({ bill, shopName, gstin, onClose }: BillReceip
       maxWidthClass="max-w-lg"
       footer={
         <>
+          <BoldButton
+            size="sm"
+            variant="secondary"
+            leftIcon={<Share2 className="h-4 w-4" />}
+            onClick={handleShare}
+          >
+            Share
+          </BoldButton>
           <BoldButton
             size="sm"
             variant="secondary"
@@ -62,6 +103,7 @@ export function BillReceiptDialog({ bill, shopName, gstin, onClose }: BillReceip
           <div>
             <div className="text-sm font-bold">{shopName || 'StockSense Store'}</div>
             {gstin && <div className="font-mono text-[11px] text-[var(--ss-muted)]">GSTIN: {gstin}</div>}
+            <div className="text-[11px] text-[var(--ss-muted)]">Billed by: {billedBy}</div>
           </div>
           <div className="text-right">
             <div className="font-mono font-bold">{bill.bill_no}</div>

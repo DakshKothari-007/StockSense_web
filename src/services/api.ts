@@ -14,9 +14,14 @@ export const setStoredToken = (token: string | null) => {
 }
 
 let unauthorizedHandler: (() => void) | null = null
+let forbiddenHandler: ((message: string) => void) | null = null
 
 export const registerUnauthorizedHandler = (handler: () => void) => {
   unauthorizedHandler = handler
+}
+
+export const registerForbiddenHandler = (handler: (message: string) => void) => {
+  forbiddenHandler = handler
 }
 
 function attachInterceptors(instance: AxiosInstance): AxiosInstance {
@@ -43,6 +48,8 @@ function attachInterceptors(instance: AxiosInstance): AxiosInstance {
         if (hadToken) {
           unauthorizedHandler?.()
         }
+      } else if (error.response?.status === 403 && getStoredToken()) {
+        forbiddenHandler?.('You do not have access to this')
       }
       return Promise.reject(error)
     }

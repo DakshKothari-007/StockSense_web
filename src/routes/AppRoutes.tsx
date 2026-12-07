@@ -67,6 +67,10 @@ const AvatarCustomizerPage = lazy(() =>
   import('../pages/profile/AvatarCustomizerPage').then((m) => ({ default: m.AvatarCustomizerPage }))
 )
 const SettingsPage = lazy(() => import('../pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const StaffPage = lazy(() => import('../pages/staff/StaffPage').then((m) => ({ default: m.StaffPage })))
+const StaffHomePage = lazy(() =>
+  import('../pages/staff/StaffHomePage').then((m) => ({ default: m.StaffHomePage }))
+)
 const HelpSupportPage = lazy(() =>
   import('../pages/help/HelpSupportPage').then((m) => ({ default: m.HelpSupportPage }))
 )
@@ -98,35 +102,47 @@ export function AppRoutes() {
             </Route>
           </Route>
 
-          {/* Protected Shop Owner Routes */}
-          <Route element={<ProtectedRoute allowedRoles={['Owner']} />}>
+          {/* Shared Owner + Staff Routes */}
+          <Route element={<ProtectedRoute allowedRoles={['Owner', 'Staff']} />}>
             <Route element={<MainLayout />}>
-              <Route path="/" element={<DashboardPage />} />
+              <Route path="/home" element={<StaffHomePage />} />
 
-              {/* Inventory & Bulk Import */}
+              {/* Inventory (read-only for staff) */}
               <Route path="/inventory" element={<InventoryPage />} />
-              <Route path="/inventory/add" element={<ProductFormPage />} />
-              <Route path="/inventory/import" element={<ImportInventoryPage />} />
               <Route path="/inventory/:id" element={<ProductDetailPage />} />
-              <Route path="/inventory/:id/edit" element={<ProductFormPage />} />
 
-              {/* Sales & POS */}
+              {/* Sales, POS & Bills */}
               <Route path="/sales" element={<SalesAnalyticsPage />} />
               <Route path="/sales/record" element={<RecordSalePage />} />
               <Route path="/sales/add-product" element={<AddProductToBillPage />} />
 
-              {/* Insights, Reorder, Orders & Bundle Offers */}
+              {/* Orders / Receive Stock */}
+              <Route path="/orders" element={<PurchaseOrdersPage />} />
+              <Route path="/orders/:id" element={<OrderDetailPage />} />
+            </Route>
+          </Route>
+
+          {/* Owner-Only Routes */}
+          <Route element={<ProtectedRoute allowedRoles={['Owner']} />}>
+            <Route element={<MainLayout />}>
+              <Route path="/" element={<DashboardPage />} />
+
+              {/* Inventory mutations & bulk import */}
+              <Route path="/inventory/add" element={<ProductFormPage />} />
+              <Route path="/inventory/import" element={<ImportInventoryPage />} />
+              <Route path="/inventory/:id/edit" element={<ProductFormPage />} />
+
+              {/* Insights, Reorder & Bundle Offers */}
               <Route path="/insights" element={<InsightsHubPage />} />
               <Route path="/insights/reorder" element={<ReorderPage />} />
               <Route path="/insights/slow-moving" element={<SlowMovingPage />} />
               <Route path="/insights/pairs" element={<ProductPairsPage />} />
               <Route path="/offers" element={<OffersPage />} />
-              <Route path="/orders" element={<PurchaseOrdersPage />} />
-              <Route path="/orders/:id" element={<OrderDetailPage />} />
 
-              {/* AI, Notifications, Profile & Settings */}
+              {/* AI, Notifications, Staff, Profile & Settings */}
               <Route path="/ai-chat" element={<AiChatPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
+              <Route path="/staff" element={<StaffPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/profile/avatar" element={<AvatarCustomizerPage />} />
               <Route path="/settings" element={<SettingsPage />} />

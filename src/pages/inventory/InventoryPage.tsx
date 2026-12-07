@@ -17,6 +17,7 @@ import {
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { useDebounce } from '../../hooks/useDebounce'
 import { inventoryService } from '../../services'
+import { useAuth } from '../../store/AuthContext'
 import type { InventoryProduct } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
@@ -39,6 +40,7 @@ function extractPrice(p: InventoryProduct): number {
 export function InventoryPage() {
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { isStaff } = useAuth()
 
   const [products, setProducts] = useState<InventoryProduct[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -156,32 +158,34 @@ export function InventoryPage() {
         title="Product Inventory"
         subtitle={`${totalCount} product(s) matching current filter`}
         actions={
-          <>
-            <BoldButton
-              size="sm"
-              variant="secondary"
-              leftIcon={<Download className="h-4 w-4" />}
-              onClick={() => setExportDialogOpen(true)}
-            >
-              Export CSV
-            </BoldButton>
-            <BoldButton
-              size="sm"
-              variant="secondary"
-              leftIcon={<FileSpreadsheet className="h-4 w-4" />}
-              onClick={() => navigate('/inventory/import')}
-            >
-              Import
-            </BoldButton>
-            <BoldButton
-              size="sm"
-              variant="primary"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={() => navigate('/inventory/add')}
-            >
-              Add product
-            </BoldButton>
-          </>
+          !isStaff ? (
+            <>
+              <BoldButton
+                size="sm"
+                variant="secondary"
+                leftIcon={<Download className="h-4 w-4" />}
+                onClick={() => setExportDialogOpen(true)}
+              >
+                Export CSV
+              </BoldButton>
+              <BoldButton
+                size="sm"
+                variant="secondary"
+                leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+                onClick={() => navigate('/inventory/import')}
+              >
+                Import
+              </BoldButton>
+              <BoldButton
+                size="sm"
+                variant="primary"
+                leftIcon={<Plus className="h-4 w-4" />}
+                onClick={() => navigate('/inventory/add')}
+              >
+                Add product
+              </BoldButton>
+            </>
+          ) : undefined
         }
       />
 
@@ -227,16 +231,20 @@ export function InventoryPage() {
           description={
             debouncedSearch || filter !== '0'
               ? 'Try clearing your search or filter chip.'
-              : 'Add your first product or import a CSV/XLSX sheet to get started.'
+              : isStaff
+                ? 'No products are in the inventory yet.'
+                : 'Add your first product or import a CSV/XLSX sheet to get started.'
           }
           action={
-            <BoldButton
-              size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={() => navigate('/inventory/add')}
-            >
-              Add product
-            </BoldButton>
+            !isStaff ? (
+              <BoldButton
+                size="sm"
+                leftIcon={<Plus className="h-4 w-4" />}
+                onClick={() => navigate('/inventory/add')}
+              >
+                Add product
+              </BoldButton>
+            ) : undefined
           }
         />
       ) : (

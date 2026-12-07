@@ -17,15 +17,34 @@ export interface SignupRequest {
   currency?: string
 }
 
+export interface StaffLoginRequest {
+  username: string
+  pin: string
+}
+
 export interface AuthResponse extends ApiResponse {
   token: string
   expires_at: string
+  role?: string
+  staff_id?: number
+  staff_name?: string
+  shop_name?: string
   user: StoreProfile & { avatar?: AvatarCode | null }
 }
 
 export const authService = {
   async login(payload: LoginRequest) {
     const { data } = await apiClient.post<AuthResponse>('auth/login.php', payload)
+    return data
+  },
+
+  async staffLogin(payload: StaffLoginRequest) {
+    const { data } = await apiClient.post<AuthResponse>('auth/staff_login.php', payload)
+    return data
+  },
+
+  async getMe() {
+    const { data } = await apiClient.get<ApiResponse<StoreProfile & { avatar?: AvatarCode | null }>>('auth/me.php')
     return data
   },
 

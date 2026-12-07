@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Trash2, XCircle } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, SkeletonCard, StatusBadge, useToast } from '../../components'
 import { reorderService } from '../../services'
+import { useAuth } from '../../store/AuthContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
 import type { PurchaseOrder } from './PurchaseOrdersPage'
@@ -22,6 +23,7 @@ export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { isStaff } = useAuth()
 
   const [order, setOrder] = useState<OrderDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -112,19 +114,21 @@ export function OrderDetailPage() {
                 leftIcon={<CheckCircle2 className="h-4 w-4" />}
                 onClick={() => setConfirmAction('receive')}
               >
-                Receive Order
+                {isStaff ? 'Mark received' : 'Receive Order'}
               </BoldButton>
-              <BoldButton
-                size="sm"
-                variant="secondary"
-                leftIcon={<XCircle className="h-4 w-4" />}
-                onClick={() => setConfirmAction('cancel')}
-              >
-                Cancel
-              </BoldButton>
+              {!isStaff && (
+                <BoldButton
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={<XCircle className="h-4 w-4" />}
+                  onClick={() => setConfirmAction('cancel')}
+                >
+                  Cancel
+                </BoldButton>
+              )}
             </>
           )}
-          {canDelete && (
+          {!isStaff && canDelete && (
             <BoldButton
               size="sm"
               variant="danger"
@@ -158,18 +162,24 @@ export function OrderDetailPage() {
               <div>
                 <div className="font-bold">{item.name || `Product #${item.product_id}`}</div>
                 <div className="text-xs text-[var(--ss-muted)]">
-                  {item.quantity} units × {formatINR(item.cost_price ?? 0)}
+                  {isStaff
+                    ? `${item.quantity} units`
+                    : `${item.quantity} units × ${formatINR(item.cost_price ?? 0)}`}
                 </div>
               </div>
-              <div className="font-bold">{formatINR(item.line_estimated_cost ?? 0)}</div>
+              {!isStaff && (
+                <div className="font-bold">{formatINR(item.line_estimated_cost ?? 0)}</div>
+              )}
             </div>
           ))}
         </div>
 
-        <div className="flex items-center justify-between border-t-2 border-[var(--ss-border)] pt-3 text-base font-bold">
-          <span>Estimated Total</span>
-          <span>{formatINR(order.total_estimated_cost)}</span>
-        </div>
+        {!isStaff && (
+          <div className="flex items-center justify-between border-t-2 border-[var(--ss-border)] pt-3 text-base font-bold">
+            <span>Estimated Total</span>
+            <span>{formatINR(order.total_estimated_cost)}</span>
+          </div>
+        )}
       </BoldCard>
 
       <BoldDialog

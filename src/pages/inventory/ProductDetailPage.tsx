@@ -4,6 +4,7 @@ import { ArrowLeft, Edit, PackagePlus, RefreshCw, Tag, Trash2 } from 'lucide-rea
 import { BoldButton, BoldCard, BoldDialog, SkeletonCard, StatusBadge, useToast } from '../../components'
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { inventoryService, offersService, salesService } from '../../services'
+import { useAuth } from '../../store/AuthContext'
 import type { ProductDetailData, ProductHistoryPoint } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
@@ -12,6 +13,7 @@ export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { isStaff } = useAuth()
 
   const [product, setProduct] = useState<ProductDetailData | null>(null)
   const [history, setHistory] = useState<ProductHistoryPoint[]>([])
@@ -28,8 +30,8 @@ export function ProductDetailPage() {
     try {
       const [detailRes, historyRes, offersRes] = await Promise.all([
         inventoryService.getProductDetail({ id }),
-        salesService.getProductHistory({ id }).catch(() => null),
-        offersService.list('active').catch(() => null),
+        isStaff ? Promise.resolve(null) : salesService.getProductHistory({ id }).catch(() => null),
+        isStaff ? Promise.resolve(null) : offersService.list('active').catch(() => null),
       ])
       const detailData = detailRes.data as unknown as { product?: ProductDetailData } & ProductDetailData
       const resolvedProduct = detailData.product ?? detailData
@@ -57,7 +59,7 @@ export function ProductDetailPage() {
     } finally {
       setLoading(false)
     }
-  }, [id])
+  }, [id, isStaff])
 
   useEffect(() => {
     loadDetail()
@@ -125,32 +127,34 @@ export function ProductDetailPage() {
           Inventory
         </BoldButton>
 
-        <div className="flex flex-wrap gap-2">
-          <BoldButton
-            size="sm"
-            variant="secondary"
-            leftIcon={<PackagePlus className="h-4 w-4" />}
-            onClick={() => navigate('/insights/reorder')}
-          >
-            Reorder
-          </BoldButton>
-          <BoldButton
-            size="sm"
-            variant="primary"
-            leftIcon={<Edit className="h-4 w-4" />}
-            onClick={() => navigate(`/inventory/${product.id}/edit`)}
-          >
-            Edit
-          </BoldButton>
-          <BoldButton
-            size="sm"
-            variant="danger"
-            leftIcon={<Trash2 className="h-4 w-4" />}
-            onClick={() => setDeleteDialogOpen(true)}
-          >
-            Delete
-          </BoldButton>
-        </div>
+        {!isStaff && (
+          <div className="flex flex-wrap gap-2">
+            <BoldButton
+              size="sm"
+              variant="secondary"
+              leftIcon={<PackagePlus className="h-4 w-4" />}
+              onClick={() => navigate('/insights/reorder')}
+            >
+              Reorder
+            </BoldButton>
+            <BoldButton
+              size="sm"
+              variant="primary"
+              leftIcon={<Edit className="h-4 w-4" />}
+              onClick={() => navigate(`/inventory/${product.id}/edit`)}
+            >
+              Edit
+            </BoldButton>
+            <BoldButton
+              size="sm"
+              variant="danger"
+              leftIcon={<Trash2 className="h-4 w-4" />}
+              onClick={() => setDeleteDialogOpen(true)}
+            >
+              Delete
+            </BoldButton>
+          </div>
+        )}
       </div>
 
       <BoldCard className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -189,7 +193,7 @@ export function ProductDetailPage() {
         </div>
       </BoldCard>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 ${isStaff ? '' : 'lg:grid-cols-4'}`}>
         <BoldCard>
           <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Current Stock</div>
           <div className="mt-2 text-2xl font-bold">{units} units</div>
@@ -198,28 +202,35 @@ export function ProductDetailPage() {
         <BoldCard>
           <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Pricing</div>
           <div className="mt-2 text-2xl font-bold">{formatINR(sellPrice)}</div>
-          <div className="text-xs text-[var(--ss-muted)]">Cost: {formatINR(costPrice)}</div>
-        </BoldCard>
-        <BoldCard>
-          <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">30-Day Velocity</div>
-          <div className="mt-2 text-2xl font-bold">{product.sold_last_30_days ?? 0} sold</div>
           <div className="text-xs text-[var(--ss-muted)]">
-            {product.stock_cover_days != null ? `${product.stock_cover_days} days cover` : 'No recent sales'}
+            {isStaff ? 'Selling price' : `Cost: ${formatINR(costPrice)}`}
           </div>
         </BoldCard>
-        <BoldCard>
-          <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Reorder Status</div>
-          <div className="mt-2 text-2xl font-bold">
-            {product.unitsToReorder ?? product.suggested_reorder_units ?? 0} units
-          </div>
-          <div className="text-xs text-[var(--ss-muted)]">
-            On order: {product.on_order_units ?? 0} units
-          </div>
-        </BoldCard>
+        {!isStaff && (
+          <>
+            <BoldCard>
+              <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">30-Day Velocity</div>
+              <div className="mt-2 text-2xl font-bold">{product.sold_last_30_days ?? 0} sold</div>
+              <div className="text-xs text-[var(--ss-muted)]">
+                {product.stock_cover_days != null ? `${product.stock_cover_days} days cover` : 'No recent sales'}
+              </div>
+            </BoldCard>
+            <BoldCard>
+              <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Reorder Status</div>
+              <div className="mt-2 text-2xl font-bold">
+                {product.unitsToReorder ?? product.suggested_reorder_units ?? 0} units
+              </div>
+              <div className="text-xs text-[var(--ss-muted)]">
+                On order: {product.on_order_units ?? 0} units
+              </div>
+            </BoldCard>
+          </>
+        )}
       </div>
 
-      <BoldCard className="space-y-4">
-        <h3 className="text-base font-bold">7-Day Sales History</h3>
+      {!isStaff && (
+        <BoldCard className="space-y-4">
+          <h3 className="text-base font-bold">7-Day Sales History</h3>
         {history.length === 0 ? (
           <p className="py-6 text-center text-sm text-[var(--ss-muted)]">
             No sales recorded for this product in the last 7 days.
@@ -247,7 +258,8 @@ export function ProductDetailPage() {
             })}
           </div>
         )}
-      </BoldCard>
+        </BoldCard>
+      )}
 
       <BoldDialog
         open={deleteDialogOpen}

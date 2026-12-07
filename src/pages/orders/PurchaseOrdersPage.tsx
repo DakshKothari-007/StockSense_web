@@ -1,8 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ClipboardList, Plus, RefreshCw } from 'lucide-react'
-import { BoldButton, BoldCard, BoldChip, BoldTable, EmptyState, PageHeader, StatusBadge, type TableColumn } from '../../components'
+import { CheckCircle2, ClipboardList, Plus, RefreshCw } from 'lucide-react'
+import {
+  BoldButton,
+  BoldCard,
+  BoldChip,
+  BoldDialog,
+  BoldTable,
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+  useToast,
+  type TableColumn,
+} from '../../components'
 import { reorderService } from '../../services'
+import { useAuth } from '../../store/AuthContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
 
@@ -10,7 +22,7 @@ export interface PurchaseOrder {
   id: number
   order_no: string
   status: 'placed' | 'received' | 'cancelled' | string
-  total_estimated_cost: number
+  total_estimated_cost?: number
   total_items: number
   total_units: number
   created_at: string
@@ -19,10 +31,16 @@ export interface PurchaseOrder {
 
 export function PurchaseOrdersPage() {
   const navigate = useNavigate()
-  const [statusFilter, setStatusFilter] = useState<'all' | 'placed' | 'received' | 'cancelled'>('all')
+  const { isStaff } = useAuth()
+  const { showToast } = useToast()
+  const [statusFilter, setStatusFilter] = useState<'all' | 'placed' | 'received' | 'cancelled'>(
+    isStaff ? 'placed' : 'all'
+  )
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [confirmOrder, setConfirmOrder] = useState<PurchaseOrder | null>(null)
+  const [receiving, setReceiving] = useState(false)
 
   const loadOrders = useCallback(async () => {
     setLoading(true)
@@ -45,10 +63,43 @@ export function PurchaseOrdersPage() {
     loadOrders()
   }, [loadOrders])
 
+  const handleMarkReceived = async () => {
+    if (!confirmOrder) return
+    setReceiving(true)
+    try {
+      await reorderService.receiveOrder({ order_id: confirmOrder.id })
+      showToast({
+        type: 'success',
+        title: 'Stock received',
+        message: `${confirmOrder.order_no} marked as received and inventory updated.`,
+      })
+      setConfirmOrder(null)
+      await loadOrders()
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Receive failed',
+        message: normalizeApiError(err, 'Unable to receive order.').message,
+      })
+    } finally {
+      setReceiving(false)
+    }
+  }
+
   const columns: TableColumn<PurchaseOrder>[] = [
     { key: 'order_no', header: 'Order No', render: (o) => <span className="font-mono font-bold">{o.order_no}</span> },
     { key: 'items', header: 'Items / Units', render: (o) => `${o.total_items} items · ${o.total_units} units` },
-    { key: 'cost', header: 'Est. Cost', align: 'right', render: (o) => formatINR(o.total_estimated_cost) },
+    ...(!isStaff
+      ? [
+          {
+            key: 'cost',
+            header: 'Est. Cost',
+            align: 'right' as const,
+            render: (o: PurchaseOrder) =>
+              o.total_estimated_cost != null ? formatINR(o.total_estimated_cost) : '—',
+          },
+        ]
+      : []),
     {
       key: 'status',
       header: 'Status',
@@ -61,26 +112,61 @@ export function PurchaseOrdersPage() {
       ),
     },
     { key: 'created_at', header: 'Created', render: (o) => formatDateTime(o.created_at) },
+    ...(isStaff
+      ? [
+          {
+            key: 'action',
+            header: 'Action',
+            align: 'right' as const,
+            render: (o: PurchaseOrder) =>
+              o.status === 'placed' ? (
+                <BoldButton
+                  size="sm"
+                  variant="primary"
+                  leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setConfirmOrder(o)
+                  }}
+                >
+                  Mark received
+                </BoldButton>
+              ) : (
+                <span className="text-xs text-[var(--ss-muted)]">—</span>
+              ),
+          },
+        ]
+      : []),
   ]
+
+  const filterChips: ('all' | 'placed' | 'received' | 'cancelled')[] = isStaff
+    ? ['placed', 'received']
+    : ['all', 'placed', 'received', 'cancelled']
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Purchase Orders"
-        subtitle="Track, receive, or cancel supplier purchase orders."
+        title={isStaff ? 'Receive Stock' : 'Purchase Orders'}
+        subtitle={
+          isStaff
+            ? 'Review open purchase orders and mark deliveries as received.'
+            : 'Track, receive, or cancel supplier purchase orders.'
+        }
         actions={
-          <BoldButton
-            size="sm"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => navigate('/insights/reorder')}
-          >
-            New Reorder
-          </BoldButton>
+          !isStaff ? (
+            <BoldButton
+              size="sm"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => navigate('/insights/reorder')}
+            >
+              New Reorder
+            </BoldButton>
+          ) : undefined
         }
       />
 
       <div className="flex flex-wrap gap-2">
-        {(['all', 'placed', 'received', 'cancelled'] as const).map((st) => (
+        {filterChips.map((st) => (
           <BoldChip
             key={st}
             label={st.toUpperCase()}
@@ -100,12 +186,18 @@ export function PurchaseOrdersPage() {
       ) : !loading && orders.length === 0 ? (
         <EmptyState
           icon={<ClipboardList className="h-6 w-6" />}
-          title="No purchase orders"
-          description="Create a reorder from low-stock recommendations to track incoming stock."
+          title={isStaff ? 'No open purchase orders' : 'No purchase orders'}
+          description={
+            isStaff
+              ? 'There are no open purchase orders to receive right now.'
+              : 'Create a reorder from low-stock recommendations to track incoming stock.'
+          }
           action={
-            <BoldButton size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => navigate('/insights/reorder')}>
-              View Reorder List
-            </BoldButton>
+            !isStaff ? (
+              <BoldButton size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => navigate('/insights/reorder')}>
+                View Reorder List
+              </BoldButton>
+            ) : undefined
           }
         />
       ) : (
@@ -118,6 +210,27 @@ export function PurchaseOrdersPage() {
           onRowClick={(o) => navigate(`/orders/${o.id}`)}
         />
       )}
+
+      <BoldDialog
+        open={confirmOrder != null}
+        onClose={() => setConfirmOrder(null)}
+        title="Mark order as received?"
+        description={
+          confirmOrder
+            ? `Receiving ${confirmOrder.order_no} (${confirmOrder.total_units} units) will add all ordered quantities to live inventory stock.`
+            : ''
+        }
+        footer={
+          <>
+            <BoldButton variant="secondary" size="sm" onClick={() => setConfirmOrder(null)}>
+              Cancel
+            </BoldButton>
+            <BoldButton variant="primary" size="sm" loading={receiving} onClick={handleMarkReceived}>
+              Mark received
+            </BoldButton>
+          </>
+        }
+      />
     </div>
   )
 }

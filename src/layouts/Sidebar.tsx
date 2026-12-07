@@ -4,6 +4,7 @@ import {
   Bell,
   Bot,
   ClipboardList,
+  Home,
   LayoutDashboard,
   LogOut,
   Package,
@@ -12,6 +13,7 @@ import {
   Sparkles,
   Tag,
   User,
+  Users,
   X,
 } from 'lucide-react'
 import { StockSenseLogo } from '../components/StockSenseLogo'
@@ -47,8 +49,22 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: 'Store',
     items: [
       { label: 'Notifications', to: '/notifications', icon: Bell },
+      { label: 'Staff', to: '/staff', icon: Users },
       { label: 'Profile', to: '/profile', icon: User },
       { label: 'Settings', to: '/settings', icon: Settings },
+    ],
+  },
+]
+
+const STAFF_NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'Counter',
+    items: [
+      { label: 'Home', to: '/home', icon: Home, end: true },
+      { label: 'Sale', to: '/sales/record', icon: PlusCircle },
+      { label: 'Inventory', to: '/inventory', icon: Package },
+      { label: 'Bills', to: '/sales', icon: BarChart3, end: true },
+      { label: 'Receive', to: '/orders', icon: ClipboardList },
     ],
   },
 ]
@@ -59,8 +75,9 @@ interface SidebarProps {
 }
 
 export function Sidebar({ open, onClose }: SidebarProps) {
-  const { user, logout } = useAuth()
+  const { user, isStaff, logout } = useAuth()
   const navigate = useNavigate()
+  const navGroups = isStaff ? STAFF_NAV_GROUPS : NAV_GROUPS
 
   const handleSignOut = () => {
     onClose()
@@ -82,8 +99,19 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </button>
       </div>
 
+      {isStaff && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[var(--ss-border)] bg-[var(--ss-pale-blue)]/50 px-4 py-2 text-xs font-bold lg:hidden">
+          <span className="truncate text-[var(--ss-ink)]">
+            {user?.name || user?.full_name || 'Staff'}
+          </span>
+          <span className="shrink-0 rounded-md border border-[var(--ss-border)] bg-[#C9B8FF] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#0B1230]">
+            Staff
+          </span>
+        </div>
+      )}
+
       <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Primary">
-        {NAV_GROUPS.map((group) => (
+        {navGroups.map((group) => (
           <div key={group.title} className="space-y-1.5">
             <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--ss-muted)]">
               {group.title}
@@ -120,8 +148,15 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           <div className="truncate font-bold text-[var(--ss-ink)]">
             {user?.shop_name || 'StockSense Store'}
           </div>
-          <div className="truncate text-[var(--ss-muted)]">
-            {user?.full_name || 'Shop Owner'} · {user?.role || 'Owner'}
+          <div className="flex items-center justify-between gap-2 text-[var(--ss-muted)]">
+            <span className="truncate">{user?.name || user?.full_name || 'Shop Owner'}</span>
+            <span
+              className={`shrink-0 rounded-md border border-[var(--ss-border)] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#0B1230] ${
+                isStaff ? 'bg-[#C9B8FF]' : 'bg-[#FFC93C]'
+              }`}
+            >
+              {isStaff ? 'Staff' : 'Owner'}
+            </span>
           </div>
         </div>
         <button
