@@ -127,8 +127,8 @@ export function StaffHomePage() {
             <StatCard
               label="Your sales today"
               value={formatINR(salesTodayTotal)}
-              hint={`${billsToday} ${billsToday === 1 ? 'bill' : 'bills'} recorded`}
-              tone="mint"
+              subtitle={`${billsToday} ${billsToday === 1 ? 'bill' : 'bills'} recorded`}
+              tone="lavender"
             />
 
             <BoldCard className="flex min-w-0 flex-col justify-between gap-3">
