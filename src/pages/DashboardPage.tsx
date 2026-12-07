@@ -275,7 +275,7 @@ export function DashboardPage() {
           subtitle={`${summary.sales.today_bills_count} ${pluralize(summary.sales.today_bills_count, 'bill')} recorded today`}
           icon={<ShoppingBag className="h-4 w-4" />}
           tone="blue"
-          onClick={() => navigate('/sales')}
+          onClick={() => navigate('/sales?range=today')}
         />
         <StatCard
           label="7-Day Sales"
@@ -283,7 +283,7 @@ export function DashboardPage() {
           subtitle="Click for full sales analytics"
           icon={<TrendingUp className="h-4 w-4" />}
           tone="lavender"
-          onClick={() => navigate('/sales')}
+          onClick={() => navigate('/sales?range=7_days')}
         />
         <StatCard
           label="Inventory Value"

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Receipt, RefreshCw, Upload } from 'lucide-react'
 import {
   BoldButton,
@@ -27,6 +27,43 @@ const PERIODS = [
   { label: 'This Month', value: 'this_month' },
 ]
 
+const DEFAULT_PERIOD = '30_days'
+
+function resolveRangeParam(raw: string | null): string {
+  if (!raw) return DEFAULT_PERIOD
+  const normalized = raw.trim().toLowerCase()
+  return PERIODS.some((p) => p.value === normalized) ? normalized : DEFAULT_PERIOD
+}
+
+function toYmd(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function getDateRangeForPeriod(period: string): { from: string; to: string } {
+  const now = new Date()
+  const to = toYmd(now)
+  const start = new Date(now)
+  switch (period) {
+    case 'today':
+      return { from: to, to }
+    case '7_days':
+      start.setDate(start.getDate() - 6)
+      return { from: toYmd(start), to }
+    case '90_days':
+      start.setDate(start.getDate() - 89)
+      return { from: toYmd(start), to }
+    case 'this_month':
+      return { from: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`, to }
+    case '30_days':
+    default:
+      start.setDate(start.getDate() - 29)
+      return { from: toYmd(start), to }
+  }
+}
+
 interface DailySalesPoint {
   date: string
   day_label: string
@@ -46,10 +83,11 @@ interface SalesSummaryData {
 
 export function SalesAnalyticsPage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { user, isStaff } = useAuth()
   const { showToast } = useToast()
 
-  const [period, setPeriod] = useState('30_days')
+  const period = resolveRangeParam(searchParams.get('range'))
   const [summary, setSummary] = useState<SalesSummaryData | null>(null)
   const [bills, setBills] = useState<ReceiptBillData[]>([])
   const [loading, setLoading] = useState(true)
@@ -63,9 +101,10 @@ export function SalesAnalyticsPage() {
     setLoading(true)
     setErrorMessage(null)
     try {
+      const { from, to } = getDateRangeForPeriod(period)
       const [sumRes, listRes] = await Promise.all([
         salesService.getSummary({ period }),
-        salesService.listSales({ page: 1, limit: 20 }),
+        salesService.listSales({ page: 1, limit: 50, from, to }),
       ])
       setSummary(sumRes.data as unknown as SalesSummaryData)
       setHoveredPoint(null)
@@ -163,7 +202,7 @@ export function SalesAnalyticsPage() {
             key={p.value}
             label={p.label}
             selected={period === p.value}
-            onClick={() => setPeriod(p.value)}
+            onClick={() => setSearchParams({ range: p.value })}
           />
         ))}
       </div>
@@ -202,9 +241,11 @@ export function SalesAnalyticsPage() {
                     </p>
                   </div>
                 </div>
-                {chartPoints.length === 0 ? (
+                {chartPoints.length === 0 || (period === 'today' && chartTotal <= 0) ? (
                   <p className="py-8 text-center text-sm text-[var(--ss-muted)]">
-                    No daily sales data in this period.
+                    {period === 'today'
+                      ? 'No sales recorded today yet.'
+                      : 'No daily sales data in this period.'}
                   </p>
                 ) : (
                   <div className="overflow-x-auto pb-1">
