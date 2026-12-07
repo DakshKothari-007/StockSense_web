@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   ClipboardList,
   Package,
   PlusCircle,
   Receipt,
   RefreshCw,
+  Send,
 } from 'lucide-react'
 import {
   BoldButton,
   BoldCard,
+  BoldDialog,
+  BoldInput,
   EmptyState,
   SkeletonCard,
   StatCard,
   StatusBadge,
+  useToast,
 } from '../../components'
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { staffService } from '../../services'
@@ -34,9 +39,14 @@ function getGreeting(): string {
 export function StaffHomePage() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { showToast } = useToast()
   const [home, setHome] = useState<StaffHomeData | null>(null)
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [sentProductIds, setSentProductIds] = useState<Record<number, boolean>>({})
+  const [requestTarget, setRequestTarget] = useState<StaffHomeData['low_stock'][number] | null>(null)
+  const [requestNote, setRequestNote] = useState('')
+  const [sendingRequest, setSendingRequest] = useState(false)
 
   const loadHome = useCallback(async () => {
     setLoading(true)
@@ -54,6 +64,47 @@ export function StaffHomePage() {
   useEffect(() => {
     loadHome()
   }, [loadHome])
+
+  const handleSendRestockRequest = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!requestTarget || sendingRequest) return
+    setSendingRequest(true)
+    try {
+      const cleanNote = requestNote.trim()
+      await staffService.requestRestock({
+        product_id: requestTarget.id,
+        note: cleanNote || undefined,
+      })
+      setSentProductIds((prev) => ({ ...prev, [requestTarget.id]: true }))
+      showToast({
+        type: 'success',
+        title: 'Request sent',
+        message: `Owner notified to reorder ${requestTarget.name}.`,
+      })
+      setRequestTarget(null)
+      setRequestNote('')
+    } catch (err) {
+      const apiErr = normalizeApiError(err, 'Unable to send restock request.')
+      if (apiErr.errorCode === 'RESTOCK_RATE_LIMITED' || apiErr.status === 429) {
+        setSentProductIds((prev) => ({ ...prev, [requestTarget.id]: true }))
+        setRequestTarget(null)
+        setRequestNote('')
+        showToast({
+          type: 'info',
+          title: 'Already requested',
+          message: apiErr.message,
+        })
+      } else {
+        showToast({
+          type: 'error',
+          title: 'Could not send request',
+          message: apiErr.message,
+        })
+      }
+    } finally {
+      setSendingRequest(false)
+    }
+  }
 
   const displayName = home?.staff_name || user?.name || user?.full_name || 'Staff'
   const shopName = home?.shop_name || user?.shop_name || 'Your Store'
@@ -229,42 +280,91 @@ export function StaffHomePage() {
               />
             ) : (
               <div className="divide-y divide-[var(--ss-border)]/15">
-                {lowStock.map((prod) => (
-                  <button
-                    key={prod.id}
-                    type="button"
-                    onClick={() => navigate(`/inventory/${prod.id}`)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2.5 py-2.5 text-left transition-colors hover:bg-[var(--ss-pale-blue)]/30"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <ProductAvatar
-                        name={prod.name}
-                        category={prod.category}
-                        iconKey={prod.icon_key}
+                {lowStock.map((prod) => {
+                  const isSent = Boolean(sentProductIds[prod.id])
+                  return (
+                    <div
+                      key={prod.id}
+                      className="flex min-w-0 items-center justify-between gap-2 py-2.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/inventory/${prod.id}`)}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left transition-colors hover:opacity-80"
+                      >
+                        <ProductAvatar
+                          name={prod.name}
+                          category={prod.category}
+                          iconKey={prod.icon_key}
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-bold text-[var(--ss-ink)]">
+                            {prod.name}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--ss-muted)]">
+                            <span>
+                              {prod.units} left · min {prod.min_stock}
+                            </span>
+                            <StatusBadge
+                              label={prod.units <= 0 ? 'OUT' : 'LOW'}
+                              tone={prod.units <= 0 ? 'out_of_stock' : 'low_stock'}
+                            />
+                          </div>
+                        </div>
+                      </button>
+
+                      <BoldButton
                         size="sm"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-bold text-[var(--ss-ink)]">
-                          {prod.name}
-                        </div>
-                        <div className="truncate text-xs text-[var(--ss-muted)]">
-                          {prod.units} left · min {prod.min_stock}
-                        </div>
-                      </div>
+                        variant={isSent ? 'secondary' : 'primary'}
+                        disabled={isSent}
+                        leftIcon={isSent ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
+                        onClick={() => {
+                          setRequestNote('')
+                          setRequestTarget(prod)
+                        }}
+                        className="min-h-10 shrink-0 px-2.5 text-xs"
+                      >
+                        {isSent ? 'Sent' : 'Tell owner'}
+                      </BoldButton>
                     </div>
-                    <div className="shrink-0">
-                      <StatusBadge
-                        label={prod.units <= 0 ? 'OUT OF STOCK' : 'LOW STOCK'}
-                        tone={prod.units <= 0 ? 'out_of_stock' : 'low_stock'}
-                      />
-                    </div>
-                  </button>
-                ))}
+                  )
+                })}
               </div>
             )}
           </BoldCard>
         </>
       )}
+
+      <BoldDialog
+        open={requestTarget != null}
+        onClose={() => setRequestTarget(null)}
+        title="Ask owner to reorder"
+        description={
+          requestTarget
+            ? `${requestTarget.name} (${requestTarget.units} units left)`
+            : ''
+        }
+      >
+        <form onSubmit={handleSendRestockRequest} className="space-y-4">
+          <BoldInput
+            label="Optional note"
+            placeholder="e.g. Need 2 boxes before evening"
+            maxLength={100}
+            value={requestNote}
+            onChange={(e) => setRequestNote(e.target.value.slice(0, 100))}
+            hint={`${requestNote.length}/100 characters`}
+          />
+          <div className="flex justify-end gap-2 pt-1">
+            <BoldButton type="button" variant="secondary" size="sm" onClick={() => setRequestTarget(null)}>
+              Cancel
+            </BoldButton>
+            <BoldButton type="submit" variant="primary" size="sm" loading={sendingRequest}>
+              Send
+            </BoldButton>
+          </div>
+        </form>
+      </BoldDialog>
     </div>
   )
 }

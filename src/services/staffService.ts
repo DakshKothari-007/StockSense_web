@@ -48,6 +48,13 @@ export const staffService = {
     return data
   },
 
+  async requestRestock(payload: { product_id: number; note?: string }) {
+    const { data } = await apiClient.post<
+      ApiResponse<{ request_id: number; product_id: number; product_name: string; units: number; note: string | null }>
+    >('staff/request_restock.php', payload)
+    return data
+  },
+
   async listStaff() {
     const { data } = await apiClient.get<
       ApiResponse<{ count: number; max_staff: number; staff: StaffAccount[] }>

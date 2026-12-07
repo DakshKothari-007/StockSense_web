@@ -9,7 +9,8 @@ interface NotificationItem {
   key: string
   type: string
   title: string
-  message: string
+  message?: string
+  body?: string
   is_read?: boolean
   product_id?: number
   created_at?: string
@@ -154,7 +155,7 @@ export function NotificationsPage() {
                   <span className="text-sm font-bold">{item.title}</span>
                   {!item.is_read && <StatusBadge label="NEW" tone="placed" />}
                 </div>
-                <p className="mt-1 text-xs text-[var(--ss-muted)]">{item.message}</p>
+                <p className="mt-1 text-xs text-[var(--ss-muted)]">{item.message || item.body}</p>
               </button>
 
               <button
