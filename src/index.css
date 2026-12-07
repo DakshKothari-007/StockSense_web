@@ -196,3 +196,22 @@
     page-break-inside: avoid;
   }
 }
+
+/* Paper till receipt zigzag edges (screen) */
+.ss-till-zigzag-top {
+  height: 8px;
+  background:
+    linear-gradient(-45deg, #ffffff 5px, transparent 0),
+    linear-gradient(45deg, #ffffff 5px, transparent 0);
+  background-size: 10px 8px;
+  background-repeat: repeat-x;
+}
+
+.ss-till-zigzag-bottom {
+  height: 8px;
+  background:
+    linear-gradient(-135deg, #ffffff 5px, transparent 0),
+    linear-gradient(135deg, #ffffff 5px, transparent 0);
+  background-size: 10px 8px;
+  background-repeat: repeat-x;
+}

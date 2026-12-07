@@ -325,6 +325,7 @@ export function SalesAnalyticsPage() {
       <BillReceiptDialog
         bill={selectedReceipt}
         shopName={user?.shop_name}
+        shopLocation={user?.location}
         gstin={user?.gstin}
         onClose={() => setSelectedReceipt(null)}
       />

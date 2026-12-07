@@ -427,6 +427,7 @@ export function RecordSalePage() {
       <BillReceiptDialog
         bill={receiptBill}
         shopName={user?.shop_name}
+        shopLocation={user?.location}
         gstin={user?.gstin}
         onClose={() => setReceiptBill(null)}
       />
