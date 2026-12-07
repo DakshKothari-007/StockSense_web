@@ -14,6 +14,7 @@ export function SettingsPage() {
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [savingToggleKey, setSavingToggleKey] = useState<string | null>(null)
 
   const [lowStockAlerts, setLowStockAlerts] = useState(true)
   const [aiRecommendations, setAiRecommendations] = useState(true)
@@ -84,11 +85,6 @@ export function SettingsPage() {
     setSaving(true)
     try {
       await settingsService.updateSettings({
-        theme_mode: themeMode,
-        low_stock_alerts: lowStockAlerts,
-        ai_recommendations: aiRecommendations,
-        daily_sales_summary: dailySummary,
-        weekly_email_digest: weeklyDigest,
         import_mode: importMode,
         lead_time_days: Number(leadDays),
         safety_days: Number(safetyDays),
@@ -96,11 +92,45 @@ export function SettingsPage() {
         min_history_days: Number(minHistoryDays),
         slow_moving_threshold_days: Number(slowMovingDays),
       })
-      showToast({ type: 'success', title: 'Settings saved' })
+      showToast({ type: 'success', title: 'Saved', message: 'Inventory & reorder settings updated.' })
     } catch (err) {
       showToast({ type: 'error', title: 'Save failed', message: normalizeApiError(err).message })
     } finally {
       setSaving(false)
+    }
+  }
+
+  type ToggleFieldKey =
+    | 'low_stock_alerts'
+    | 'ai_recommendations'
+    | 'daily_sales_summary'
+    | 'weekly_email_digest'
+
+  const handleToggleNotification = async (
+    key: ToggleFieldKey,
+    label: string,
+    nextVal: boolean,
+    prevVal: boolean,
+    setter: (v: boolean) => void
+  ) => {
+    setter(nextVal)
+    setSavingToggleKey(key)
+    try {
+      await settingsService.updateSettings({ [key]: nextVal })
+      showToast({
+        type: 'success',
+        title: 'Saved',
+        message: `${label} ${nextVal ? 'enabled' : 'disabled'}.`,
+      })
+    } catch (err) {
+      setter(prevVal)
+      showToast({
+        type: 'error',
+        title: 'Save failed',
+        message: normalizeApiError(err, `Could not update ${label}.`).message,
+      })
+    } finally {
+      setSavingToggleKey((curr) => (curr === key ? null : curr))
     }
   }
 
@@ -177,21 +207,24 @@ export function SettingsPage() {
         <h3 className="text-base font-bold">Notifications</h3>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {[
-            { label: 'Low Stock Alerts', val: lowStockAlerts, set: setLowStockAlerts },
-            { label: 'AI Recommendations', val: aiRecommendations, set: setAiRecommendations },
-            { label: 'Daily Sales Summary', val: dailySummary, set: setDailySummary },
-            { label: 'Weekly Email Digest', val: weeklyDigest, set: setWeeklyDigest },
+            { key: 'low_stock_alerts' as const, label: 'Low Stock Alerts', val: lowStockAlerts, set: setLowStockAlerts },
+            { key: 'ai_recommendations' as const, label: 'AI Recommendations', val: aiRecommendations, set: setAiRecommendations },
+            { key: 'daily_sales_summary' as const, label: 'Daily Sales Summary', val: dailySummary, set: setDailySummary },
+            { key: 'weekly_email_digest' as const, label: 'Weekly Email Digest', val: weeklyDigest, set: setWeeklyDigest },
           ].map((item) => (
             <label
-              key={item.label}
+              key={item.key}
               className="flex cursor-pointer items-center justify-between rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-raised)] px-3.5 py-2.5 text-sm font-semibold"
             >
               <span>{item.label}</span>
               <input
                 type="checkbox"
                 checked={item.val}
-                onChange={(e) => item.set(e.target.checked)}
-                className="h-4 w-4 accent-[#2B49D8]"
+                disabled={savingToggleKey === item.key}
+                onChange={(e) =>
+                  handleToggleNotification(item.key, item.label, e.target.checked, item.val, item.set)
+                }
+                className="h-4 w-4 accent-[#2B49D8] disabled:opacity-50"
               />
             </label>
           ))}
