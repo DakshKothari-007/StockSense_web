@@ -325,7 +325,8 @@ export const PRODUCT_ICON_DEPARTMENTS: Record<string, string> = {
     "badam_milk": "beverages",
     "chaas_buttermilk": "beverages",
     "paneer_pack": "dairy",
-    "ghee_jar": "dairy"
+    "ghee_jar": "dairy",
+    "jar": "dairy"
 };
 
 const UNIT_REGEX = /\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|kgs|kilo|kilos|ml|l|ltr|ltrs|liter|liters|litre|litres|pc|pcs|piece|pieces|pack|packs|pk|pkt|pkts|bundle|combo|family\s*pack|super\s*saver|pouch|can|tin|bottle|box|sachet|unit|units|doz|dozen|bunch|meter|m|cm|mm|pages|page|w|watt|watts|v|volt|volts|mg|tablet|tablets|capsule|capsules)\b/gi;
