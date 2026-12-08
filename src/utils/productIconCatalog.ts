@@ -1,5 +1,25 @@
 // Auto-generated from backend config/product_icon_catalog.json
 import productIconRules from './productIconRules.json';
+import productIconCatalogRaw from './productIconCatalogData.json';
+
+export interface ProductIconCatalogItem {
+    icon_key: string;
+    name_en: string;
+    department: string;
+    keywords: string[];
+}
+
+export const PRODUCT_ICON_CATALOG: ProductIconCatalogItem[] = productIconCatalogRaw as ProductIconCatalogItem[];
+
+export const PRODUCT_ICON_BY_KEY: Record<string, ProductIconCatalogItem> = Object.fromEntries(
+    PRODUCT_ICON_CATALOG.map((item) => [item.icon_key, item])
+);
+
+export function getProductIconName(iconKey?: string | null): string | null {
+    const clean = iconKey?.trim().toLowerCase();
+    if (!clean) return null;
+    return PRODUCT_ICON_BY_KEY[clean]?.name_en ?? null;
+}
 
 export const PRODUCT_ICON_DEPARTMENTS: Record<string, string> = {
     "apple": "fruits",

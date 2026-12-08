@@ -1,29 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ScanBarcode, Sparkles } from 'lucide-react'
-import { BoldButton, BoldCard, BoldChip, BoldInput, BoldSelect, BoldTextarea, SkeletonCard, useToast } from '../../components'
+import { BoldButton, BoldCard, BoldInput, BoldSelect, BoldTextarea, SkeletonCard, useToast } from '../../components'
 import { ProductAvatar } from '../../components/ProductAvatar'
+import { ProductIconPickerDialog } from '../../components/ProductIconPickerDialog'
 import { BarcodeScannerDialog } from '../../components/BarcodeScannerDialog'
 import { inventoryService } from '../../services'
 import type { InventoryProduct, ProductDetailData } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { findProductsByExactSku } from '../../utils/barcodeSku'
+import { getProductIconName } from '../../utils/productIconCatalog'
 
 const CATEGORIES = ['General', 'Dairy', 'Beverages', 'Snacks', 'Groceries', 'Personal Care', 'Pharmacy', 'Kitchen']
-const ICON_KEYS = [
-  'milk_bottle',
-  'cup_with_straw',
-  'cookie',
-  'apple',
-  'sheaf_of_rice',
-  'lotion_bottle',
-  'bath_soap',
-  'pill',
-  'bread',
-  'egg',
-  'water_drop',
-  'package',
-]
 
 export function ProductFormPage() {
   const { id } = useParams<{ id: string }>()
@@ -52,6 +40,7 @@ export function ProductFormPage() {
   const [iconKey, setIconKey] = useState<string>('')
   const [iconAuto, setIconAuto] = useState(false)
   const [iconTouched, setIconTouched] = useState(false)
+  const [showIconPicker, setShowIconPicker] = useState(false)
 
   useEffect(() => {
     if (!isEdit || !id) return
@@ -310,46 +299,61 @@ export function ProductFormPage() {
             />
           </div>
 
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ss-ink)]">
-              Product Icon (Optional)
-            </div>
-            <div className="flex items-center gap-3 pb-1">
-              <ProductAvatar
-                name={name}
-                category={category}
-                iconKey={iconAuto ? null : (iconKey || null)}
-                size="md"
-              />
-              <span className="text-xs text-[var(--ss-muted)]">
-                {iconAuto || !iconKey ? 'Auto (matches from product name)' : iconKey.replace(/_/g, ' ')}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <BoldChip
-                label="Auto"
-                selected={iconAuto || iconKey === ''}
-                onClick={() => {
-                  setIconKey('')
-                  setIconAuto(true)
-                  setIconTouched(true)
-                }}
-              />
-              {ICON_KEYS.map((key) => (
-                <BoldChip
-                  key={key}
-                  label={key.replace(/_/g, ' ')}
-                  icon={<img src={`/icons/${key}.svg`} alt="" className="h-4 w-4 object-contain" />}
-                  selected={!iconAuto && iconKey === key}
-                  onClick={() => {
-                    setIconKey(key)
-                    setIconAuto(false)
-                    setIconTouched(true)
-                  }}
+          <div className="rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-bg)] p-3 shadow-[3px_3px_0px_var(--ss-shadow)]">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShowIconPicker(true)}
+                aria-label="Change product icon"
+                className="shrink-0 cursor-pointer rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--ss-blue)]"
+              >
+                <ProductAvatar
+                  name={name}
+                  category={category}
+                  iconKey={iconAuto ? null : (iconKey || null)}
+                  size="md"
                 />
-              ))}
+              </button>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[11px] font-bold uppercase tracking-wider text-[var(--ss-ink)]">
+                  PRODUCT ICON
+                </div>
+                <div className="truncate text-xs text-[var(--ss-muted)]">
+                  {iconAuto || !iconKey
+                    ? 'Auto (matches from name)'
+                    : (getProductIconName(iconKey) ?? iconKey.replace(/_/g, ' '))}
+                </div>
+              </div>
+              <BoldButton
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setShowIconPicker(true)}
+                className="shrink-0"
+              >
+                Change
+              </BoldButton>
             </div>
           </div>
+
+          <ProductIconPickerDialog
+            open={showIconPicker}
+            currentIconKey={iconKey || null}
+            isAutoSelected={iconAuto || !iconKey}
+            productName={name}
+            productCategory={category}
+            onSelect={(selectedKey) => {
+              if (selectedKey === null) {
+                setIconKey('')
+                setIconAuto(true)
+              } else {
+                setIconKey(selectedKey)
+                setIconAuto(false)
+              }
+              setIconTouched(true)
+            }}
+            onClose={() => setShowIconPicker(false)}
+          />
 
           <BoldTextarea
             label="Description (Optional)"
