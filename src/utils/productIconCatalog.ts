@@ -365,12 +365,17 @@ export function matchProductIconKey(name?: string | null, category?: string | nu
     }
 
     const blocked = new Set(productIconRules.blocked_ambiguous_tokens);
+    const milkWords = new Set((productIconRules.milk_required_words ?? ['milk', 'doodh', 'dudh', 'paal']).map((w) => w.toLowerCase()));
     const tokens = norm.split(' ').filter((t) => t.length > 1 && !blocked.has(t));
+    const hasMilkWord = tokens.some((t) => milkWords.has(t));
     const foodDepts = new Set(productIconRules.food_departments.map((d) => d.toLowerCase()));
 
     for (const token of tokens) {
         const stem = token.length >= 4 && token.endsWith('s') && !token.endsWith('ss') ? token.slice(0, -1) : token;
         for (const candidate of [token, stem]) {
+            if (candidate === 'milk_bottle' && !hasMilkWord) {
+                continue;
+            }
             const dept = PRODUCT_ICON_DEPARTMENTS[candidate];
             if (dept) {
                 if (nonFoodDept && foodDepts.has(dept)) {
