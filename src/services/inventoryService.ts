@@ -23,6 +23,7 @@ export interface ProductPayload {
   status?: string
   icon_type?: number
   icon_key?: string | null
+  icon_auto?: boolean
 }
 
 export const inventoryService = {

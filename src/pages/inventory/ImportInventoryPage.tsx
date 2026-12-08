@@ -140,6 +140,7 @@ export function ImportInventoryPage() {
       )
       setExecuteSummary((res.data as Record<string, unknown>) ?? {})
       setStep(4)
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
       showToast({ type: 'success', title: 'Import completed', message: uploadData.file_name })
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Import execution failed.').message)

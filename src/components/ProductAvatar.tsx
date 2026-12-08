@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Package } from 'lucide-react'
 import { useTheme } from '../store/ThemeContext'
-import { PRODUCT_ICON_DEPARTMENTS } from '../utils/productIconCatalog'
+import { PRODUCT_ICON_DEPARTMENTS, matchProductIconKey } from '../utils/productIconCatalog'
 
 interface DepartmentStyle {
   id: string
@@ -65,7 +65,10 @@ export function ProductAvatar({
   const { isDark } = useTheme()
   const [imgError, setImgError] = useState(false)
 
-  const cleanKey = iconKey?.trim().toLowerCase() || ''
+  const explicitKey = iconKey?.trim().toLowerCase() || ''
+  const cleanKey = (explicitKey && PRODUCT_ICON_DEPARTMENTS[explicitKey])
+    ? explicitKey
+    : (matchProductIconKey(name, category) || '')
   const hasCatalogIcon = Boolean(cleanKey && PRODUCT_ICON_DEPARTMENTS[cleanKey] && !imgError)
   const dept = resolveDepartment(cleanKey, category)
 

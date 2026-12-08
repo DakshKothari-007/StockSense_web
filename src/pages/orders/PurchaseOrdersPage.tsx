@@ -68,6 +68,7 @@ export function PurchaseOrdersPage() {
     setReceiving(true)
     try {
       await reorderService.receiveOrder({ order_id: confirmOrder.id })
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
       showToast({
         type: 'success',
         title: 'Stock received',

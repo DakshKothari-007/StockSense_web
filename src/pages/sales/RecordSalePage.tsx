@@ -149,6 +149,7 @@ export function RecordSalePage() {
       })
 
       clearBill()
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
       showToast({ type: 'success', title: 'Sale recorded', message: `Bill ${savedBillNo}` })
     } catch (err) {
       showToast({

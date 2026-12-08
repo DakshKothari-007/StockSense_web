@@ -235,7 +235,7 @@ export function InsightsHubPage() {
 
   return (
     <div className="space-y-6 pb-2 pr-1">
-      <BoldCard tone="lavender" className="flex flex-wrap items-center justify-between gap-4 text-[#0B1230]">
+      <BoldCard tone="lavender" className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase">
             <Sparkles className="h-3.5 w-3.5" />

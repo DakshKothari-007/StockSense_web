@@ -1,4 +1,6 @@
 // Auto-generated from backend config/product_icon_catalog.json
+import productIconRules from './productIconRules.json';
+
 export const PRODUCT_ICON_DEPARTMENTS: Record<string, string> = {
     "apple": "fruits",
     "green_apple": "fruits",
@@ -305,3 +307,86 @@ export const PRODUCT_ICON_DEPARTMENTS: Record<string, string> = {
     "paneer_pack": "dairy",
     "ghee_jar": "dairy"
 };
+
+const UNIT_REGEX = /\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|kgs|kilo|kilos|ml|l|ltr|ltrs|liter|liters|litre|litres|pc|pcs|piece|pieces|pack|packs|pk|pkt|pkts|bundle|combo|family\s*pack|super\s*saver|pouch|can|tin|bottle|box|sachet|unit|units|doz|dozen|bunch|meter|m|cm|mm|pages|page|w|watt|watts|v|volt|volts|mg|tablet|tablets|capsule|capsules)\b/gi;
+const PACKAGING_WORDS_REGEX = /\b(family\s*pack|super\s*saver|pack|packs|pkt|pkts|combo|pouch|sachet|bottle|tin|can|box|bundle)\b/gi;
+const SYMBOLS_REGEX = /[-_/\\·,.:;!|~`#'"()[\]{}+*?@$%^&<>=]/g;
+const NUM_REGEX = /\b\d+\b/g;
+
+function normalizeName(name?: string | null): string {
+    if (!name) return '';
+    return name
+        .toLowerCase()
+        .trim()
+        .replace(UNIT_REGEX, ' ')
+        .replace(PACKAGING_WORDS_REGEX, ' ')
+        .replace(SYMBOLS_REGEX, ' ')
+        .replace(NUM_REGEX, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function containsPhrase(norm: string, phrase: string): boolean {
+    if (!norm || !phrase) return false;
+    return norm === phrase || norm.includes(` ${phrase} `) || norm.startsWith(`${phrase} `) || norm.endsWith(` ${phrase}`);
+}
+
+function detectNonFoodDepartment(category?: string | null): 'CLEANING' | 'PERSONAL_CARE' | null {
+    const clean = (category || '').trim().toLowerCase();
+    if (!clean) return null;
+    if (clean.includes('personal') || clean.includes('hygiene') || clean.includes('cosmetic') || clean.includes('toiletr')) {
+        return 'PERSONAL_CARE';
+    }
+    if (clean.includes('clean') || clean.includes('house') || clean.includes('detergent')) {
+        return 'CLEANING';
+    }
+    return null;
+}
+
+/**
+ * Shared client-side icon matcher using productIconRules.json (synced with backend & Android).
+ */
+export function matchProductIconKey(name?: string | null, category?: string | null): string | null {
+    const norm = normalizeName(name);
+    if (!norm) return null;
+
+    const nonFoodDept = detectNonFoodDepartment(category);
+
+    for (const group of productIconRules.priority_groups) {
+        if (nonFoodDept && group.department === 'FOOD_BEVERAGE') {
+            continue;
+        }
+        const sortedRules = [...group.rules].sort((a, b) => b.phrase.length - a.phrase.length);
+        for (const rule of sortedRules) {
+            if (containsPhrase(norm, rule.phrase.toLowerCase()) && PRODUCT_ICON_DEPARTMENTS[rule.icon_key]) {
+                return rule.icon_key;
+            }
+        }
+    }
+
+    const blocked = new Set(productIconRules.blocked_ambiguous_tokens);
+    const tokens = norm.split(' ').filter((t) => t.length > 1 && !blocked.has(t));
+    const foodDepts = new Set(productIconRules.food_departments.map((d) => d.toLowerCase()));
+
+    for (const token of tokens) {
+        const stem = token.length >= 4 && token.endsWith('s') && !token.endsWith('ss') ? token.slice(0, -1) : token;
+        for (const candidate of [token, stem]) {
+            const dept = PRODUCT_ICON_DEPARTMENTS[candidate];
+            if (dept) {
+                if (nonFoodDept && foodDepts.has(dept)) {
+                    continue;
+                }
+                return candidate;
+            }
+        }
+    }
+
+    if (nonFoodDept) {
+        const neutral = productIconRules.category_neutral_icons[nonFoodDept];
+        if (neutral && PRODUCT_ICON_DEPARTMENTS[neutral]) {
+            return neutral;
+        }
+    }
+
+    return null;
+}

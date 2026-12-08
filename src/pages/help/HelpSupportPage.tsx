@@ -104,12 +104,12 @@ export function HelpSupportPage() {
       />
 
       {/* Ask Dukaan Mitra pastel card (always dark ink in both light & dark themes) */}
-      <BoldCard tone="lavender" className="space-y-3 text-[#0B1230]">
-        <div className="flex items-center gap-2.5 text-[#0B1230]">
+      <BoldCard tone="lavender" className="space-y-3">
+        <div className="flex items-center gap-2.5">
           <Sparkles className="h-5 w-5 shrink-0" />
-          <h3 className="text-base font-bold text-[#0B1230]">Ask Dukaan Mitra</h3>
+          <h3 className="text-base font-bold">Ask Dukaan Mitra</h3>
         </div>
-        <p className="text-xs leading-relaxed text-[#0B1230]/85 sm:text-sm">
+        <p className="text-xs leading-relaxed text-[var(--ss-muted)] sm:text-sm">
           Get instant answers about your stock, sales, reorders and app features.
         </p>
         <BoldButton variant="primary" fullWidth onClick={() => navigate('/ai-chat')}>

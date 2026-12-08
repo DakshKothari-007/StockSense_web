@@ -55,7 +55,7 @@ export function NotificationsPage() {
   const handleMarkRead = async (item: NotificationItem) => {
     try {
       if (!item.is_read) {
-        await notificationService.markRead(item.key)
+        await notificationService.markRead(item.key).catch(() => {})
         setItems((prev) => prev.map((n) => (n.key === item.key ? { ...n, is_read: true } : n)))
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
       }
@@ -69,7 +69,7 @@ export function NotificationsPage() {
         navigate('/inventory/import')
       }
     } catch {
-      // Ignore mark read error
+      // Navigation fallback
     }
   }
 
@@ -142,8 +142,9 @@ export function NotificationsPage() {
           {items.map((item) => (
             <BoldCard
               key={item.key}
+              tone={item.is_read ? 'default' : 'blue'}
               className={`flex items-start justify-between gap-3 ${
-                item.is_read ? 'opacity-75' : 'bg-[var(--ss-pale-blue)]/30'
+                item.is_read ? 'opacity-75' : ''
               }`}
             >
               <button

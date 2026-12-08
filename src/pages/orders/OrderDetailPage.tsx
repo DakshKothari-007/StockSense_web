@@ -54,14 +54,17 @@ export function OrderDetailPage() {
     try {
       if (confirmAction === 'receive') {
         await reorderService.receiveOrder({ order_id: order.id })
+        window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'success', title: 'Order received', message: 'Product stock updated.' })
         await loadOrder()
       } else if (confirmAction === 'cancel') {
         await reorderService.cancelOrder({ order_id: order.id })
+        window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'info', title: 'Order cancelled', message: order.order_no })
         await loadOrder()
       } else if (confirmAction === 'delete') {
         await reorderService.deleteOrder({ order_id: order.id })
+        window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'success', title: 'Order deleted', message: order.order_no })
         navigate('/orders', { replace: true })
       }

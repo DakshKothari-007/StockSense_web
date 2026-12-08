@@ -89,7 +89,7 @@ export function OffersPage() {
         }
       />
 
-      <BoldCard tone="blue" className="flex items-start gap-2.5 p-3.5 text-xs text-[#0B1230]">
+      <BoldCard tone="blue" className="flex items-start gap-2.5 p-3.5 text-xs">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <span className="font-semibold">
           When both products are in a bill, the offer is applied automatically. You can remove it on that bill.

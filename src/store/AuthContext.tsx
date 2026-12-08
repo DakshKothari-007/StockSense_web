@@ -51,6 +51,7 @@ function clearPerUserBrowserStorage() {
       if (k && k.startsWith('stocksense_')) keysToRemove.push(k)
     }
     keysToRemove.forEach((k) => sessionStorage.removeItem(k))
+    localStorage.removeItem('stocksense_theme_mode')
   } catch {
     // Ignore storage access errors
   }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, ExternalLink, HelpCircle, RotateCcw, Save } from 'lucide-react'
+import { ExternalLink, HelpCircle, RotateCcw, Save } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, BoldInput, BoldSelect, SkeletonCard, useToast } from '../../components'
-import { inventoryService, settingsService } from '../../services'
+import { settingsService } from '../../services'
 import { useTheme, type ThemeMode } from '../../store/ThemeContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { ENV } from '../../utils/env'
@@ -156,22 +156,6 @@ export function SettingsPage() {
     }
   }
 
-  const handleExportCsv = async () => {
-    try {
-      const blob = await inventoryService.exportProductsCsv()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `stocksense_products_${new Date().toISOString().slice(0, 10)}.csv`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      showToast({ type: 'error', title: 'Export failed', message: normalizeApiError(err).message })
-    }
-  }
-
   if (loading) return <SkeletonCard />
 
   return (
@@ -182,9 +166,6 @@ export function SettingsPage() {
           <p className="text-xs text-[var(--ss-muted)]">Appearance, notifications, and inventory thresholds.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <BoldButton size="sm" variant="secondary" leftIcon={<Download className="h-4 w-4" />} onClick={handleExportCsv}>
-            Export CSV
-          </BoldButton>
           <BoldButton size="sm" variant="secondary" leftIcon={<RotateCcw className="h-4 w-4" />} onClick={handleReset}>
             Reset
           </BoldButton>

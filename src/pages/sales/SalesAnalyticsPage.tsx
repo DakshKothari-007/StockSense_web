@@ -137,6 +137,7 @@ export function SalesAnalyticsPage() {
         message: normalizeApiError(err, 'Could not import sales file.').message,
       })
     } finally {
+      e.target.value = ''
       setImporting(false)
     }
   }

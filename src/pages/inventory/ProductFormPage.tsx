@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ScanBarcode, Sparkles } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, BoldInput, BoldSelect, BoldTextarea, SkeletonCard, useToast } from '../../components'
+import { ProductAvatar } from '../../components/ProductAvatar'
 import { BarcodeScannerDialog } from '../../components/BarcodeScannerDialog'
 import { inventoryService } from '../../services'
 import type { InventoryProduct, ProductDetailData } from '../../types/inventory'
@@ -9,7 +10,20 @@ import { normalizeApiError } from '../../utils/apiError'
 import { findProductsByExactSku } from '../../utils/barcodeSku'
 
 const CATEGORIES = ['General', 'Dairy', 'Beverages', 'Snacks', 'Groceries', 'Personal Care', 'Pharmacy', 'Kitchen']
-const ICON_KEYS = ['dairy', 'beverage', 'snacks', 'produce', 'groceries', 'personal_care', 'pharmacy', 'kitchen']
+const ICON_KEYS = [
+  'milk_bottle',
+  'cup_with_straw',
+  'cookie',
+  'apple',
+  'sheaf_of_rice',
+  'lotion_bottle',
+  'bath_soap',
+  'pill',
+  'bread',
+  'egg',
+  'water_drop',
+  'package',
+]
 
 export function ProductFormPage() {
   const { id } = useParams<{ id: string }>()
@@ -36,6 +50,8 @@ export function ProductFormPage() {
   const [units, setUnits] = useState('')
   const [minThreshold, setMinThreshold] = useState('10')
   const [iconKey, setIconKey] = useState<string>('')
+  const [iconAuto, setIconAuto] = useState(false)
+  const [iconTouched, setIconTouched] = useState(false)
 
   useEffect(() => {
     if (!isEdit || !id) return
@@ -61,6 +77,8 @@ export function ProductFormPage() {
         setUnits(String(p.raw_units ?? (Number(p.units) || 0)))
         setMinThreshold(String(p.min_stock_threshold ?? 10))
         setIconKey(p.icon_key || '')
+        setIconAuto(false)
+        setIconTouched(false)
       })
       .catch((err) => {
         if (!cancelled) setErrorMessage(normalizeApiError(err, 'Failed to load product.').message)
@@ -104,13 +122,15 @@ export function ProductFormPage() {
           name: name.trim(),
           new_sku: sku.trim() || undefined,
           category,
-          description: description.trim() || undefined,
+          description: description.trim(),
           price: priceNum,
           cost_price: costNum,
           units: Math.floor(unitsNum),
           min_stock_threshold: Math.floor(minNum),
-          icon_key: iconKey || null,
+          icon_key: iconTouched && !iconAuto ? (iconKey || undefined) : undefined,
+          icon_auto: iconTouched && iconAuto ? true : undefined,
         })
+        window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'success', title: 'Product updated', message: name.trim() })
         navigate(`/inventory/${id}`, { replace: true })
       } else {
@@ -126,6 +146,7 @@ export function ProductFormPage() {
           icon_key: iconKey || undefined,
         })
         showToast({ type: 'success', title: 'Product added', message: name.trim() })
+        window.dispatchEvent(new Event('stocksense:notifications-updated'))
         navigate('/inventory', { replace: true })
       }
     } catch (err) {
@@ -289,22 +310,42 @@ export function ProductFormPage() {
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ss-ink)]">
               Product Icon (Optional)
+            </div>
+            <div className="flex items-center gap-3 pb-1">
+              <ProductAvatar
+                name={name}
+                category={category}
+                iconKey={iconAuto ? null : (iconKey || null)}
+                size="md"
+              />
+              <span className="text-xs text-[var(--ss-muted)]">
+                {iconAuto || !iconKey ? 'Auto (matches from product name)' : iconKey.replace(/_/g, ' ')}
+              </span>
             </div>
             <div className="flex flex-wrap gap-2">
               <BoldChip
                 label="Auto"
-                selected={iconKey === ''}
-                onClick={() => setIconKey('')}
+                selected={iconAuto || iconKey === ''}
+                onClick={() => {
+                  setIconKey('')
+                  setIconAuto(true)
+                  setIconTouched(true)
+                }}
               />
               {ICON_KEYS.map((key) => (
                 <BoldChip
                   key={key}
-                  label={key.replace('_', ' ')}
-                  selected={iconKey === key}
-                  onClick={() => setIconKey(key)}
+                  label={key.replace(/_/g, ' ')}
+                  icon={<img src={`/icons/${key}.svg`} alt="" className="h-4 w-4 object-contain" />}
+                  selected={!iconAuto && iconKey === key}
+                  onClick={() => {
+                    setIconKey(key)
+                    setIconAuto(false)
+                    setIconTouched(true)
+                  }}
                 />
               ))}
             </div>
