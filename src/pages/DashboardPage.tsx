@@ -33,7 +33,7 @@ import type {
   TopSellingProduct,
 } from '../types/dashboard'
 import { normalizeApiError } from '../utils/apiError'
-import { formatDateRange, formatDateTime, formatINR, pluralize } from '../utils/formatters'
+import { formatDateTime, formatINR, pluralize } from '../utils/formatters'
 
 type AlertTab = 'low_stock' | 'out_of_stock' | 'slow_moving'
 
@@ -240,9 +240,6 @@ export function DashboardPage() {
             <h2 className="mt-1 text-[clamp(1.25rem,3vw,1.65rem)] font-bold leading-tight tracking-tight text-[#0B1230]">
               {storeName}
             </h2>
-            <p className="mt-0.5 text-xs font-semibold text-[#0B1230]/75">
-              Reporting window: {formatDateRange(summary.date_range.from, summary.date_range.to)}
-            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 lg:w-80 lg:shrink-0">
