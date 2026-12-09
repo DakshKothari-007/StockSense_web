@@ -82,11 +82,11 @@ export const importApiClient = attachInterceptors(
   })
 )
 
-/** AI API client (75s timeout for Dukaan Mitra AI endpoints) */
+/** AI API client (90s timeout for Dukaan Mitra AI endpoints) */
 export const aiApiClient = attachInterceptors(
   axios.create({
     baseURL: ENV.API_BASE_URL,
-    timeout: 75000,
+    timeout: 90000,
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
