@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Check,
   Copy,
   KeyRound,
+  Pencil,
   Plus,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react'
@@ -22,6 +24,7 @@ import {
   useToast,
 } from '../../components'
 import { staffService } from '../../services'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import type { StaffAccount } from '../../types'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime } from '../../utils/formatters'
@@ -35,6 +38,8 @@ interface IssuedPinBanner {
 
 export function StaffPage() {
   const { showToast } = useToast()
+  const { dataVersion, markStale } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
 
   const [staff, setStaff] = useState<StaffAccount[]>([])
   const [maxStaff, setMaxStaff] = useState(10)
@@ -59,12 +64,24 @@ export function StaffPage() {
   const [resetError, setResetError] = useState<string | null>(null)
   const [resetBusy, setResetBusy] = useState(false)
 
+  // Rename dialog
+  const [renameTarget, setRenameTarget] = useState<StaffAccount | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [renameError, setRenameError] = useState<string | null>(null)
+  const [renameBusy, setRenameBusy] = useState(false)
+
+  // Delete confirm dialog
+  const [deleteTarget, setDeleteTarget] = useState<StaffAccount | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+
   // One-time PIN reveal (never stored in browser storage, cleared on dismiss)
   const [issuedPin, setIssuedPin] = useState<IssuedPinBanner | null>(null)
   const [copied, setCopied] = useState(false)
 
-  const loadStaff = useCallback(async () => {
-    setLoading(true)
+  const loadStaff = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) {
+      setLoading(true)
+    }
     setErrorMessage(null)
     try {
       const res = await staffService.listStaff()
@@ -73,13 +90,14 @@ export function StaffPage() {
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load staff accounts.').message)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    loadStaff()
-  }, [loadStaff])
+    loadStaff(hasLoadedRef.current)
+  }, [loadStaff, dataVersion])
 
   const handleCopyPin = async () => {
     if (!issuedPin) return
@@ -124,8 +142,9 @@ export function StaffPage() {
       setAddUsername('')
       setAddPin('')
       setAddOpen(false)
+      markStale()
       showToast({ type: 'success', title: 'Staff added', message: `${name} can now sign in.` })
-      await loadStaff()
+      await loadStaff(true)
     } catch (err) {
       setAddError(normalizeApiError(err, 'Unable to create staff account.').message)
     } finally {
@@ -148,7 +167,8 @@ export function StaffPage() {
             : `${toggleTarget.name} can sign in again.`,
       })
       setToggleTarget(null)
-      await loadStaff()
+      markStale()
+      await loadStaff(true)
     } catch (err) {
       showToast({
         type: 'error',
@@ -180,12 +200,62 @@ export function StaffPage() {
       })
       setResetPin('')
       setResetTarget(null)
+      markStale()
       showToast({ type: 'success', title: 'PIN reset', message: `New PIN set for ${resetTarget.name}.` })
-      await loadStaff()
+      await loadStaff(true)
     } catch (err) {
       setResetError(normalizeApiError(err, 'Unable to reset PIN.').message)
     } finally {
       setResetBusy(false)
+    }
+  }
+
+  const handleRename = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!renameTarget) return
+    setRenameError(null)
+    const cleanName = renameValue.trim()
+    if (!cleanName) {
+      setRenameError('Staff name is required.')
+      return
+    }
+    if (cleanName.length > 100) {
+      setRenameError('Staff name must be 100 characters or less.')
+      return
+    }
+
+    setRenameBusy(true)
+    try {
+      await staffService.updateStaff({ staff_id: renameTarget.id, name: cleanName })
+      setRenameTarget(null)
+      markStale()
+      showToast({ type: 'success', title: 'Staff renamed', message: cleanName })
+      await loadStaff(true)
+    } catch (err) {
+      setRenameError(normalizeApiError(err, 'Unable to rename staff member.').message)
+    } finally {
+      setRenameBusy(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    setDeleteBusy(true)
+    try {
+      await staffService.deleteStaff({ staff_id: deleteTarget.id })
+      const deletedName = deleteTarget.name
+      setDeleteTarget(null)
+      markStale()
+      showToast({ type: 'success', title: 'Staff deleted', message: `${deletedName} has been removed.` })
+      await loadStaff(true)
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Delete failed',
+        message: normalizeApiError(err, 'Unable to delete staff member.').message,
+      })
+    } finally {
+      setDeleteBusy(false)
     }
   }
 
@@ -308,6 +378,19 @@ export function StaffPage() {
                   <BoldButton
                     size="sm"
                     variant="secondary"
+                    leftIcon={<Pencil className="h-4 w-4" />}
+                    onClick={() => {
+                      setRenameValue(member.name)
+                      setRenameError(null)
+                      setRenameTarget(member)
+                    }}
+                    className="min-h-11 flex-1"
+                  >
+                    Rename
+                  </BoldButton>
+                  <BoldButton
+                    size="sm"
+                    variant="secondary"
                     leftIcon={<KeyRound className="h-4 w-4" />}
                     onClick={() => {
                       setResetPin('')
@@ -326,6 +409,15 @@ export function StaffPage() {
                     className="min-h-11 flex-1"
                   >
                     {isActive ? 'Disable' : 'Enable'}
+                  </BoldButton>
+                  <BoldButton
+                    size="sm"
+                    variant="danger"
+                    leftIcon={<Trash2 className="h-4 w-4" />}
+                    onClick={() => setDeleteTarget(member)}
+                    className="min-h-11 flex-1"
+                  >
+                    Delete
                   </BoldButton>
                 </div>
               </BoldCard>
@@ -439,6 +531,59 @@ export function StaffPage() {
               onClick={handleToggleStatus}
             >
               {toggleTarget?.status === 'active' ? 'Disable' : 'Enable'}
+            </BoldButton>
+          </>
+        }
+      />
+
+      {/* Rename Staff Dialog */}
+      <BoldDialog
+        open={renameTarget != null}
+        onClose={() => setRenameTarget(null)}
+        title={`Rename @${renameTarget?.username ?? ''}`}
+      >
+        <form onSubmit={handleRename} className="space-y-4">
+          {renameError && (
+            <div className="rounded-xl border-2 border-[var(--ss-border)] bg-[#E5484D] px-3 py-2 text-xs font-semibold text-white">
+              {renameError}
+            </div>
+          )}
+          <BoldInput
+            label="Full Name"
+            maxLength={100}
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <BoldButton type="button" variant="secondary" size="sm" onClick={() => setRenameTarget(null)}>
+              Cancel
+            </BoldButton>
+            <BoldButton type="submit" variant="primary" size="sm" loading={renameBusy}>
+              Save
+            </BoldButton>
+          </div>
+        </form>
+      </BoldDialog>
+
+      {/* Delete Confirm Dialog */}
+      <BoldDialog
+        open={deleteTarget != null}
+        onClose={() => {
+          if (!deleteBusy) setDeleteTarget(null)
+        }}
+        title="Delete staff account?"
+        description={
+          deleteTarget
+            ? `Delete ${deleteTarget.name}? They will be signed out and cannot log in again. Their past bills will show 'Billed by Owner'. To keep the history, use Disable instead.`
+            : ''
+        }
+        footer={
+          <>
+            <BoldButton variant="secondary" size="sm" disabled={deleteBusy} onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </BoldButton>
+            <BoldButton variant="danger" size="sm" loading={deleteBusy} onClick={handleDelete}>
+              Delete
             </BoldButton>
           </>
         }

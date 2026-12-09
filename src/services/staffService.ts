@@ -71,4 +71,12 @@ export const staffService = {
     const { data } = await apiClient.post<ApiResponse<{ staff: StaffAccount }>>('staff/update.php', payload)
     return data
   },
+
+  async deleteStaff(payload: { staff_id: number }) {
+    const { data } = await apiClient.post<ApiResponse<{ deleted_staff_id: number; staff_id: number }>>(
+      'staff/delete.php',
+      payload
+    )
+    return data
+  },
 }
