@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -26,6 +26,7 @@ import {
 } from '../components'
 import { aiService, dashboardService, insightsService, reorderService, salesService } from '../services'
 import { useAuth } from '../store/AuthContext'
+import { useDataRefresh } from '../store/DataRefreshContext'
 import type {
   AlertStockItem,
   DashboardSummaryData,
@@ -40,6 +41,8 @@ type AlertTab = 'low_stock' | 'out_of_stock' | 'slow_moving'
 export function DashboardPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { dataVersion } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
 
   const [summary, setSummary] = useState<DashboardSummaryData | null>(null)
   const [recentBills, setRecentBills] = useState<RecentSaleBill[]>([])
@@ -127,14 +130,15 @@ export function DashboardPage() {
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load dashboard summary.').message)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
       setRefreshing(false)
     }
   }, [])
 
   useEffect(() => {
-    loadDashboard(false)
-  }, [loadDashboard])
+    loadDashboard(hasLoadedRef.current)
+  }, [loadDashboard, dataVersion])
 
   if (loading) {
     return (

@@ -5,6 +5,7 @@ import { SkeletonCard, SkeletonTable, useToast } from '../components'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { notificationService, registerForbiddenHandler } from '../services'
 import { useAuth } from '../store/AuthContext'
+import { useDataRefresh } from '../store/DataRefreshContext'
 import { Navbar } from './Navbar'
 import { Sidebar } from './Sidebar'
 
@@ -42,6 +43,7 @@ export function MainLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { isStaff } = useAuth()
+  const { dataVersion } = useDataRefresh()
   const { showToast } = useToast()
 
   const mobileTabs = isStaff ? STAFF_MOBILE_TABS : OWNER_MOBILE_TABS
@@ -142,6 +144,11 @@ export function MainLayout() {
       window.removeEventListener('stocksense:notifications-updated', onNotifsUpdated)
     }
   }, [fetchUnreadCount, isStaff])
+
+  useEffect(() => {
+    if (isStaff || dataVersion === 0) return
+    fetchUnreadCount(true)
+  }, [dataVersion, fetchUnreadCount, isStaff])
 
   return (
     <div className="flex min-h-dvh bg-[var(--ss-bg)] text-[var(--ss-ink)]">

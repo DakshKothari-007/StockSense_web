@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   CheckCircle2,
@@ -21,6 +21,7 @@ import {
 import { AiExplainDialog } from '../../components/AiExplainDialog'
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { reorderService } from '../../services'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
 import { fetchProductIconMap, type ProductIconMeta } from '../../utils/productIconLookup'
@@ -72,6 +73,8 @@ function getReorderCost(it: ReorderItem): number {
 export function ReorderPage() {
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { dataVersion, markStale } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
 
   const [priority, setPriority] = useState<string>('all')
   const [allItems, setAllItems] = useState<ReorderItem[]>([])
@@ -88,8 +91,10 @@ export function ReorderPage() {
   const [singleOrderItem, setSingleOrderItem] = useState<ReorderItem | null>(null)
   const [lastPlacedOrder, setLastPlacedOrder] = useState<PlacedOrderBanner | null>(null)
 
-  const loadRecommendations = useCallback(async () => {
-    setLoading(true)
+  const loadRecommendations = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) {
+      setLoading(true)
+    }
     setErrorMessage(null)
     try {
       const [res, icons] = await Promise.all([
@@ -117,13 +122,14 @@ export function ReorderPage() {
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load reorder recommendations.').message)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    loadRecommendations()
-  }, [loadRecommendations])
+    loadRecommendations(hasLoadedRef.current)
+  }, [loadRecommendations, dataVersion])
 
   const visibleItems = useMemo(() => {
     if (priority === 'all') return allItems
@@ -227,12 +233,13 @@ export function ReorderPage() {
       setSummaryOpen(false)
       setSingleOrderItem(null)
       setLastPlacedOrder(d ?? null)
+      markStale()
       showToast({
         type: 'success',
         title: 'Purchase order placed',
         message: d?.order_no ? `Order ${d.order_no}` : undefined,
       })
-      await loadRecommendations()
+      await loadRecommendations(true)
     } catch (err) {
       showToast({
         type: 'error',

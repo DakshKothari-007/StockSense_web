@@ -6,6 +6,7 @@ import { ProductAvatar } from '../../components/ProductAvatar'
 import { ProductIconPickerDialog } from '../../components/ProductIconPickerDialog'
 import { BarcodeScannerDialog } from '../../components/BarcodeScannerDialog'
 import { inventoryService } from '../../services'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import type { InventoryProduct, ProductDetailData } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { findProductsByExactSku } from '../../utils/barcodeSku'
@@ -22,6 +23,7 @@ export function ProductFormPage() {
 
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { markStale } = useDataRefresh()
 
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
@@ -119,6 +121,7 @@ export function ProductFormPage() {
           icon_key: iconTouched && !iconAuto ? (iconKey || undefined) : undefined,
           icon_auto: iconTouched && iconAuto ? true : undefined,
         })
+        markStale()
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'success', title: 'Product updated', message: name.trim() })
         navigate(`/inventory/${id}`, { replace: true })
@@ -134,6 +137,7 @@ export function ProductFormPage() {
           min_stock_threshold: Math.floor(minNum),
           icon_key: iconKey || undefined,
         })
+        markStale()
         showToast({ type: 'success', title: 'Product added', message: name.trim() })
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
         navigate('/inventory', { replace: true })

@@ -3,6 +3,7 @@ import { Bell, LogOut, Menu, Monitor, Moon, Plus, Sun, User } from 'lucide-react
 import { BoldButton } from '../components/BoldButton'
 import { settingsService } from '../services'
 import { useAuth } from '../store/AuthContext'
+import { useDataRefresh } from '../store/DataRefreshContext'
 import { useTheme, type ThemeMode } from '../store/ThemeContext'
 import { buildAvatarUrl } from '../utils/avatarUrl'
 
@@ -42,6 +43,7 @@ export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
   const navigate = useNavigate()
   const { themeMode, setThemeMode } = useTheme()
   const { user, isStaff, logout } = useAuth()
+  const { markStale } = useDataRefresh()
   const avatarUrl = buildAvatarUrl(user?.avatar)
 
   const handleCycleTheme = () => {
@@ -49,9 +51,14 @@ export function Navbar({ onMenuClick, unreadCount = 0 }: NavbarProps) {
     const next = order[(order.indexOf(themeMode) + 1) % order.length]
     setThemeMode(next)
     if (user && !isStaff) {
-      settingsService.updateSettings({ theme_mode: next }).catch(() => {
-        // Local storage preference already updated
-      })
+      settingsService
+        .updateSettings({ theme_mode: next })
+        .then(() => {
+          markStale()
+        })
+        .catch(() => {
+          // Local storage preference already updated
+        })
     }
   }
 

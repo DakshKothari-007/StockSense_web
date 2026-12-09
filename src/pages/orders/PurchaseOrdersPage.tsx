@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, ClipboardList, Plus, RefreshCw } from 'lucide-react'
 import {
@@ -15,6 +15,7 @@ import {
 } from '../../components'
 import { reorderService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
 
@@ -33,6 +34,8 @@ export function PurchaseOrdersPage() {
   const navigate = useNavigate()
   const { isStaff } = useAuth()
   const { showToast } = useToast()
+  const { dataVersion, markStale } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
   const [statusFilter, setStatusFilter] = useState<'all' | 'placed' | 'received' | 'cancelled'>(
     isStaff ? 'placed' : 'all'
   )
@@ -42,8 +45,10 @@ export function PurchaseOrdersPage() {
   const [confirmOrder, setConfirmOrder] = useState<PurchaseOrder | null>(null)
   const [receiving, setReceiving] = useState(false)
 
-  const loadOrders = useCallback(async () => {
-    setLoading(true)
+  const loadOrders = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) {
+      setLoading(true)
+    }
     setErrorMessage(null)
     try {
       const res = await reorderService.listOrders({
@@ -55,19 +60,21 @@ export function PurchaseOrdersPage() {
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load purchase orders.').message)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
     }
   }, [statusFilter])
 
   useEffect(() => {
-    loadOrders()
-  }, [loadOrders])
+    loadOrders(hasLoadedRef.current)
+  }, [loadOrders, dataVersion])
 
   const handleMarkReceived = async () => {
     if (!confirmOrder) return
     setReceiving(true)
     try {
       await reorderService.receiveOrder({ order_id: confirmOrder.id })
+      markStale()
       window.dispatchEvent(new Event('stocksense:notifications-updated'))
       showToast({
         type: 'success',
@@ -75,7 +82,7 @@ export function PurchaseOrdersPage() {
         message: `${confirmOrder.order_no} marked as received and inventory updated.`,
       })
       setConfirmOrder(null)
-      await loadOrders()
+      await loadOrders(true)
     } catch (err) {
       showToast({
         type: 'error',

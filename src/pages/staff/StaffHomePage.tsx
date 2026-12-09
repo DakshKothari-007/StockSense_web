@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -26,6 +26,7 @@ import { ProductAvatar } from '../../components/ProductAvatar'
 import { staffService } from '../../services'
 import type { StaffHomeData } from '../../services/staffService'
 import { useAuth } from '../../store/AuthContext'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
 
@@ -40,6 +41,8 @@ export function StaffHomePage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { showToast } = useToast()
+  const { dataVersion } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
   const [home, setHome] = useState<StaffHomeData | null>(null)
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -48,8 +51,10 @@ export function StaffHomePage() {
   const [requestNote, setRequestNote] = useState('')
   const [sendingRequest, setSendingRequest] = useState(false)
 
-  const loadHome = useCallback(async () => {
-    setLoading(true)
+  const loadHome = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) {
+      setLoading(true)
+    }
     setErrorMessage(null)
     try {
       const res = await staffService.getHome()
@@ -57,13 +62,14 @@ export function StaffHomePage() {
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Unable to load staff home.').message)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    loadHome()
-  }, [loadHome])
+    loadHome(hasLoadedRef.current)
+  }, [loadHome, dataVersion])
 
   const handleSendRestockRequest = async (e: FormEvent) => {
     e.preventDefault()

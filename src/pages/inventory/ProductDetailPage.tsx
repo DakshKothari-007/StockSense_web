@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Edit, PackagePlus, RefreshCw, Tag, Trash2 } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, SkeletonCard, StatusBadge, useToast } from '../../components'
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { inventoryService, offersService, salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import type { ProductDetailData, ProductHistoryPoint } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
@@ -14,6 +15,8 @@ export function ProductDetailPage() {
   const navigate = useNavigate()
   const { showToast } = useToast()
   const { isStaff } = useAuth()
+  const { dataVersion, markStale } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
 
   const [product, setProduct] = useState<ProductDetailData | null>(null)
   const [history, setHistory] = useState<ProductHistoryPoint[]>([])
@@ -23,9 +26,11 @@ export function ProductDetailPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const loadDetail = useCallback(async () => {
+  const loadDetail = useCallback(async (quiet?: unknown) => {
     if (!id) return
-    setLoading(true)
+    if (quiet !== true) {
+      setLoading(true)
+    }
     setErrorMessage(null)
     try {
       const [detailRes, historyRes, offersRes] = await Promise.all([
@@ -57,19 +62,21 @@ export function ProductDetailPage() {
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load product details.').message)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
     }
   }, [id, isStaff])
 
   useEffect(() => {
-    loadDetail()
-  }, [loadDetail])
+    loadDetail(hasLoadedRef.current)
+  }, [loadDetail, dataVersion])
 
   const handleDelete = async () => {
     if (!product) return
     setDeleting(true)
     try {
       await inventoryService.deleteProduct({ id: product.id })
+      markStale()
       showToast({ type: 'success', title: 'Product deleted', message: product.name })
       navigate('/inventory', { replace: true })
     } catch (err) {

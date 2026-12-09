@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Download, FileSpreadsheet, Package, Plus, RefreshCw, Search } from 'lucide-react'
 import {
@@ -18,6 +18,7 @@ import { ProductAvatar } from '../../components/ProductAvatar'
 import { useDebounce } from '../../hooks/useDebounce'
 import { inventoryService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import type { InventoryProduct } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
@@ -41,6 +42,8 @@ export function InventoryPage() {
   const navigate = useNavigate()
   const { showToast } = useToast()
   const { isStaff } = useAuth()
+  const { dataVersion } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
 
   const [products, setProducts] = useState<InventoryProduct[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -59,8 +62,10 @@ export function InventoryPage() {
   )
   const [exporting, setExporting] = useState(false)
 
-  const loadProducts = useCallback(async () => {
-    setLoading(true)
+  const loadProducts = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) {
+      setLoading(true)
+    }
     setErrorMessage(null)
     try {
       const res = await inventoryService.getProducts({
@@ -75,13 +80,14 @@ export function InventoryPage() {
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load inventory.').message)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
     }
   }, [debouncedSearch, filter, page])
 
   useEffect(() => {
-    loadProducts()
-  }, [loadProducts])
+    loadProducts(hasLoadedRef.current)
+  }, [loadProducts, dataVersion])
 
   const handleExportCsv = async () => {
     setExporting(true)

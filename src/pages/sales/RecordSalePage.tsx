@@ -7,6 +7,7 @@ import { BillReceiptDialog, type ReceiptBillData } from '../../components/BillRe
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import { useRecordSale } from '../../store/RecordSaleContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { findProductsByExactSku } from '../../utils/barcodeSku'
@@ -15,6 +16,7 @@ import { formatINR } from '../../utils/formatters'
 export function RecordSalePage() {
   const navigate = useNavigate()
   const { user, isStaff } = useAuth()
+  const { markStale } = useDataRefresh()
   const { showToast } = useToast()
   const {
     billNo,
@@ -149,6 +151,7 @@ export function RecordSalePage() {
       })
 
       clearBill()
+      markStale()
       window.dispatchEvent(new Event('stocksense:notifications-updated'))
       showToast({ type: 'success', title: 'Sale recorded', message: `Bill ${savedBillNo}` })
     } catch (err) {

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, FileSpreadsheet, History, Upload } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, BoldSelect, BoldTable, StatusBadge, useToast, type TableColumn } from '../../components'
 import { importService } from '../../services'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import type { ImportHistoryItem } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime } from '../../utils/formatters'
@@ -28,6 +29,7 @@ const TARGET_FIELDS = ['', 'name', 'sku', 'category', 'price', 'cost_price', 'un
 export function ImportInventoryPage() {
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { markStale } = useDataRefresh()
 
   const [tab, setTab] = useState<'wizard' | 'history'>('wizard')
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
@@ -140,6 +142,7 @@ export function ImportInventoryPage() {
       )
       setExecuteSummary((res.data as Record<string, unknown>) ?? {})
       setStep(4)
+      markStale()
       window.dispatchEvent(new Event('stocksense:notifications-updated'))
       showToast({ type: 'success', title: 'Import completed', message: uploadData.file_name })
     } catch (err) {

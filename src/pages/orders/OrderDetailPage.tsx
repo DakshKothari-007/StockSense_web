@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Trash2, XCircle } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, SkeletonCard, StatusBadge, useToast } from '../../components'
 import { reorderService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
 import type { PurchaseOrder } from './PurchaseOrdersPage'
@@ -24,14 +25,18 @@ export function OrderDetailPage() {
   const navigate = useNavigate()
   const { showToast } = useToast()
   const { isStaff } = useAuth()
+  const { dataVersion, markStale } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
 
   const [order, setOrder] = useState<OrderDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [actionBusy, setActionBusy] = useState(false)
   const [confirmAction, setConfirmAction] = useState<'receive' | 'cancel' | 'delete' | null>(null)
 
-  const loadOrder = useCallback(async () => {
-    setLoading(true)
+  const loadOrder = useCallback(async (quiet = false) => {
+    if (!quiet) {
+      setLoading(true)
+    }
     try {
       const res = await reorderService.listOrders({ limit: 100 })
       const d = res.data as { orders?: OrderDetail[] } | undefined
@@ -40,13 +45,14 @@ export function OrderDetailPage() {
     } catch {
       setOrder(null)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
     }
   }, [id])
 
   useEffect(() => {
-    loadOrder()
-  }, [loadOrder])
+    loadOrder(hasLoadedRef.current)
+  }, [loadOrder, dataVersion])
 
   const executeAction = async () => {
     if (!order || !confirmAction) return
@@ -54,16 +60,19 @@ export function OrderDetailPage() {
     try {
       if (confirmAction === 'receive') {
         await reorderService.receiveOrder({ order_id: order.id })
+        markStale()
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'success', title: 'Order received', message: 'Product stock updated.' })
-        await loadOrder()
+        await loadOrder(true)
       } else if (confirmAction === 'cancel') {
         await reorderService.cancelOrder({ order_id: order.id })
+        markStale()
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'info', title: 'Order cancelled', message: order.order_no })
-        await loadOrder()
+        await loadOrder(true)
       } else if (confirmAction === 'delete') {
         await reorderService.deleteOrder({ order_id: order.id })
+        markStale()
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'success', title: 'Order deleted', message: order.order_no })
         navigate('/orders', { replace: true })

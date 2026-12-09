@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Receipt, RefreshCw, Upload } from 'lucide-react'
 import {
@@ -16,6 +16,7 @@ import {
 import { BillReceiptDialog, type ReceiptBillData } from '../../components/BillReceiptDialog'
 import { salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR, pluralize } from '../../utils/formatters'
 
@@ -86,6 +87,8 @@ export function SalesAnalyticsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { user, isStaff } = useAuth()
   const { showToast } = useToast()
+  const { dataVersion, markStale } = useDataRefresh()
+  const hasLoadedRef = useRef(false)
 
   const period = resolveRangeParam(searchParams.get('range'))
   const [summary, setSummary] = useState<SalesSummaryData | null>(null)
@@ -97,8 +100,10 @@ export function SalesAnalyticsPage() {
   const [hoveredPoint, setHoveredPoint] = useState<DailySalesPoint | null>(null)
   const [pinnedPoint, setPinnedPoint] = useState<DailySalesPoint | null>(null)
 
-  const loadAnalytics = useCallback(async () => {
-    setLoading(true)
+  const loadAnalytics = useCallback(async (quiet?: unknown) => {
+    if (quiet !== true) {
+      setLoading(true)
+    }
     setErrorMessage(null)
     try {
       const { from, to } = getDateRangeForPeriod(period)
@@ -114,13 +119,14 @@ export function SalesAnalyticsPage() {
     } catch (err) {
       setErrorMessage(normalizeApiError(err, 'Failed to load sales analytics.').message)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
     }
   }, [period])
 
   useEffect(() => {
-    loadAnalytics()
-  }, [loadAnalytics])
+    loadAnalytics(hasLoadedRef.current)
+  }, [loadAnalytics, dataVersion])
 
   const handleImportSales = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -128,8 +134,9 @@ export function SalesAnalyticsPage() {
     setImporting(true)
     try {
       await salesService.importSalesFile(file, false)
+      markStale()
       showToast({ type: 'success', title: 'Sales history imported', message: file.name })
-      loadAnalytics()
+      loadAnalytics(true)
     } catch (err) {
       showToast({
         type: 'error',

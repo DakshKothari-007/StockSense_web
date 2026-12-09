@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ExternalLink, HelpCircle, RotateCcw, Save } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, BoldInput, BoldSelect, SkeletonCard, useToast } from '../../components'
 import { settingsService } from '../../services'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import { useTheme, type ThemeMode } from '../../store/ThemeContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { ENV } from '../../utils/env'
@@ -10,6 +11,7 @@ import { ENV } from '../../utils/env'
 export function SettingsPage() {
   const navigate = useNavigate()
   const { themeMode, setThemeMode } = useTheme()
+  const { markStale } = useDataRefresh()
   const { showToast } = useToast()
 
   const [loading, setLoading] = useState(true)
@@ -92,6 +94,7 @@ export function SettingsPage() {
         min_history_days: Number(minHistoryDays),
         slow_moving_threshold_days: Number(slowMovingDays),
       })
+      markStale()
       showToast({ type: 'success', title: 'Saved', message: 'Inventory & reorder settings updated.' })
     } catch (err) {
       showToast({ type: 'error', title: 'Save failed', message: normalizeApiError(err).message })
@@ -117,6 +120,7 @@ export function SettingsPage() {
     setSavingToggleKey(key)
     try {
       await settingsService.updateSettings({ [key]: nextVal })
+      markStale()
       showToast({
         type: 'success',
         title: 'Saved',
@@ -136,9 +140,14 @@ export function SettingsPage() {
 
   const handleThemeSelect = (mode: ThemeMode) => {
     setThemeMode(mode)
-    settingsService.updateSettings({ theme_mode: mode }).catch(() => {
-      // Local storage preference already updated
-    })
+    settingsService
+      .updateSettings({ theme_mode: mode })
+      .then(() => {
+        markStale()
+      })
+      .catch(() => {
+        // Local storage preference already updated
+      })
   }
 
   const handleReset = async () => {
@@ -147,6 +156,7 @@ export function SettingsPage() {
       const res = await settingsService.resetDefaults()
       const d = res.data as { appearance?: { theme_mode?: ThemeMode } } | undefined
       if (d?.appearance?.theme_mode) setThemeMode(d.appearance.theme_mode)
+      markStale()
       await loadSettings()
       showToast({ type: 'info', title: 'Settings reset to defaults' })
     } catch (err) {
