@@ -344,6 +344,18 @@ export function ImportInventoryPage() {
                   Imported {String(executeSummary?.success_count ?? executeSummary?.imported_count ?? '')} products from {uploadData?.file_name}.
                 </p>
               </div>
+              {Array.isArray(executeSummary?.warnings) && executeSummary.warnings.length > 0 && (
+                <div className="mx-auto max-w-lg rounded-xl border-2 border-[#E5484D] bg-red-500/10 p-3 text-left text-xs">
+                  <div className="mb-1 font-bold text-[#E5484D]">Expiry warnings</div>
+                  <ul className="space-y-1">
+                    {(executeSummary.warnings as { product_id: number; name: string; message: string }[]).map((w, idx) => (
+                      <li key={`${w.product_id}-${idx}`} className="font-semibold text-[#E5484D]">
+                        {w.name}: {w.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="flex justify-center gap-2.5">
                 <BoldButton variant="secondary" onClick={() => setStep(1)}>
                   Import another file

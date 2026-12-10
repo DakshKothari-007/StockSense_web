@@ -9,6 +9,12 @@ import { normalizeApiError } from '../../utils/apiError'
 import { formatDateTime, formatINR } from '../../utils/formatters'
 import type { PurchaseOrder } from './PurchaseOrdersPage'
 
+interface OrderWarning {
+  product_id: number
+  name: string
+  message: string
+}
+
 interface OrderDetail extends PurchaseOrder {
   items?: {
     product_id: number
@@ -17,7 +23,16 @@ interface OrderDetail extends PurchaseOrder {
     quantity: number
     cost_price?: number
     line_estimated_cost?: number
+    expiry_date?: string | null
+    expiry_status?: string | null
+    days_to_expiry?: number | null
   }[]
+}
+
+function formatShortExpiry(isoDate: string): string {
+  const dt = new Date(`${isoDate}T00:00:00`)
+  if (Number.isNaN(dt.getTime())) return isoDate
+  return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 }
 
 export function OrderDetailPage() {
@@ -33,6 +48,7 @@ export function OrderDetailPage() {
   const [actionBusy, setActionBusy] = useState(false)
   const [confirmAction, setConfirmAction] = useState<'receive' | 'cancel' | 'delete' | null>(null)
   const [itemDates, setItemDates] = useState<Record<number, { mfg_date: string; expiry_date: string }>>({})
+  const [receiveWarnings, setReceiveWarnings] = useState<OrderWarning[]>([])
 
   const loadOrder = useCallback(async (quiet = false) => {
     if (!quiet) {
@@ -69,13 +85,17 @@ export function OrderDetailPage() {
             return { product_id: it.product_id, mfg_date: mfg, expiry_date: exp }
           })
           .filter((x): x is { product_id: number; mfg_date: string | null; expiry_date: string | null } => x !== null)
-        await reorderService.receiveOrder({
+        const res = await reorderService.receiveOrder({
           order_id: order.id,
           ...(dateItems.length > 0 ? { items: dateItems } : {}),
         })
+        const warnings = (res.data as { warnings?: OrderWarning[] } | undefined)?.warnings ?? []
         markStale()
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
         showToast({ type: 'success', title: 'Order received', message: 'Product stock updated.' })
+        if (warnings.length > 0) {
+          setReceiveWarnings(warnings)
+        }
         await loadOrder(true)
       } else if (confirmAction === 'cancel') {
         await reorderService.cancelOrder({ order_id: order.id })
@@ -200,7 +220,22 @@ export function OrderDetailPage() {
                   )}
                 </div>
                 {isPlaced && (
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    {item.expiry_date && (
+                      <div
+                        className={`text-[11px] font-bold ${
+                          item.expiry_status === 'expired'
+                            ? 'text-[#E5484D]'
+                            : item.expiry_status === 'urgent' || item.expiry_status === 'watch'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-[var(--ss-muted)]'
+                        }`}
+                      >
+                        Current expiry: {formatShortExpiry(item.expiry_date)}
+                        {item.expiry_status && item.expiry_status !== 'none' ? `, ${item.expiry_status}` : ''}
+                      </div>
+                    )}
+                    <div className="grid gap-2 sm:grid-cols-2">
                     <label className="flex flex-col gap-1 text-[11px] font-semibold text-[var(--ss-muted)]">
                       <span>Mfg date (optional)</span>
                       <input
@@ -229,6 +264,7 @@ export function OrderDetailPage() {
                         className="rounded-lg border border-[var(--ss-border)] bg-[var(--ss-card)] px-2.5 py-1 text-xs font-semibold text-[var(--ss-ink)]"
                       />
                     </label>
+                    </div>
                   </div>
                 )}
               </div>
@@ -277,6 +313,25 @@ export function OrderDetailPage() {
           </>
         }
       />
+      <BoldDialog
+        open={receiveWarnings.length > 0}
+        onClose={() => setReceiveWarnings([])}
+        title="Expiry warnings"
+        description="Some items still have expired dates from previous stock:"
+        footer={
+          <BoldButton size="sm" onClick={() => setReceiveWarnings([])}>
+            OK
+          </BoldButton>
+        }
+      >
+        <ul className="space-y-1.5 text-sm">
+          {receiveWarnings.map((w, idx) => (
+            <li key={`${w.product_id}-${idx}`} className="font-semibold text-[#E5484D]">
+              {w.name}: {w.message}
+            </li>
+          ))}
+        </ul>
+      </BoldDialog>
     </div>
   )
 }

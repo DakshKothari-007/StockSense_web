@@ -44,6 +44,7 @@ export function PurchaseOrdersPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [confirmOrder, setConfirmOrder] = useState<PurchaseOrder | null>(null)
   const [receiving, setReceiving] = useState(false)
+  const [receiveWarnings, setReceiveWarnings] = useState<{ product_id: number; name: string; message: string }[]>([])
 
   const loadOrders = useCallback(async (quiet?: unknown) => {
     if (quiet !== true) {
@@ -73,7 +74,8 @@ export function PurchaseOrdersPage() {
     if (!confirmOrder) return
     setReceiving(true)
     try {
-      await reorderService.receiveOrder({ order_id: confirmOrder.id })
+      const res = await reorderService.receiveOrder({ order_id: confirmOrder.id })
+      const warnings = (res.data as { warnings?: { product_id: number; name: string; message: string }[] } | undefined)?.warnings ?? []
       markStale()
       window.dispatchEvent(new Event('stocksense:notifications-updated'))
       showToast({
@@ -82,6 +84,9 @@ export function PurchaseOrdersPage() {
         message: `${confirmOrder.order_no} marked as received and inventory updated.`,
       })
       setConfirmOrder(null)
+      if (warnings.length > 0) {
+        setReceiveWarnings(warnings)
+      }
       await loadOrders(true)
     } catch (err) {
       showToast({
@@ -239,6 +244,25 @@ export function PurchaseOrdersPage() {
           </>
         }
       />
+      <BoldDialog
+        open={receiveWarnings.length > 0}
+        onClose={() => setReceiveWarnings([])}
+        title="Expiry warnings"
+        description="Some items still have expired dates from previous stock:"
+        footer={
+          <BoldButton size="sm" onClick={() => setReceiveWarnings([])}>
+            OK
+          </BoldButton>
+        }
+      >
+        <ul className="space-y-1.5 text-sm">
+          {receiveWarnings.map((w, idx) => (
+            <li key={`${w.product_id}-${idx}`} className="font-semibold text-[#E5484D]">
+              {w.name}: {w.message}
+            </li>
+          ))}
+        </ul>
+      </BoldDialog>
     </div>
   )
 }
