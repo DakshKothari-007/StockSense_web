@@ -29,6 +29,9 @@ const ProductFormPage = lazy(() =>
 const ImportInventoryPage = lazy(() =>
   import('../pages/inventory/ImportInventoryPage').then((m) => ({ default: m.ImportInventoryPage }))
 )
+const ExpiryPlanPage = lazy(() =>
+  import('../pages/inventory/ExpiryPlanPage').then((m) => ({ default: m.ExpiryPlanPage }))
+)
 
 const SalesAnalyticsPage = lazy(() =>
   import('../pages/sales/SalesAnalyticsPage').then((m) => ({ default: m.SalesAnalyticsPage }))
@@ -130,6 +133,7 @@ export function AppRoutes() {
               {/* Inventory mutations & bulk import */}
               <Route path="/inventory/add" element={<ProductFormPage />} />
               <Route path="/inventory/import" element={<ImportInventoryPage />} />
+              <Route path="/inventory/expiry-plan" element={<ExpiryPlanPage />} />
               <Route path="/inventory/:id/edit" element={<ProductFormPage />} />
 
               {/* Insights, Reorder & Bundle Offers */}

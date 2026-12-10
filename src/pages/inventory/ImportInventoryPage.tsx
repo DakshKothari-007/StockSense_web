@@ -24,7 +24,7 @@ interface ValidationErrorRow {
   code?: string
 }
 
-const TARGET_FIELDS = ['', 'name', 'sku', 'category', 'price', 'cost_price', 'units', 'min_stock_threshold']
+const TARGET_FIELDS = ['', 'name', 'sku', 'category', 'price', 'cost_price', 'units', 'min_stock_threshold', 'mfg_date', 'expiry_date']
 
 export function ImportInventoryPage() {
   const navigate = useNavigate()
@@ -216,7 +216,9 @@ export function ImportInventoryPage() {
             <div>
               <h2 className="text-xl font-bold tracking-tight">Bulk Inventory Import</h2>
               <p className="text-xs text-[var(--ss-muted)]">
-                Upload CSV, XLSX, or XLS (max 5MB) to add or update products.
+                Upload CSV, XLSX, or XLS (max 5MB) to add or update products. Optional columns:{' '}
+                <span className="font-semibold">Manufacturing Date</span> and{' '}
+                <span className="font-semibold">Expiry Date</span> (YYYY-MM-DD, DD/MM/YYYY, or Excel dates).
               </p>
             </div>
             <StatusBadge label={`Step ${step} of 4`} tone="info" />

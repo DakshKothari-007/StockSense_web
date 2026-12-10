@@ -14,8 +14,81 @@ export interface InventoryProduct {
   status?: string | null
   iconType?: number
   icon_key?: string | null
+  mfg_date?: string | null
+  expiry_date?: string | null
+  days_to_expiry?: number | null
+  expiry_status?: 'none' | 'ok' | 'watch' | 'urgent' | 'expired' | string
+  shelf_life_used_pct?: number | null
   created_at?: string
   updated_at?: string
+}
+
+export interface ExpiryPlanRow {
+  date: string
+  days_left: number
+  discount_pct: number
+  price?: number
+  offer_price?: number
+  profit_per_unit?: number | null
+  is_summary?: boolean
+  label?: string
+}
+
+export interface ExpiryPlanOption {
+  key?: string
+  label?: string
+  peak_discount_pct?: number
+  rows: ExpiryPlanRow[]
+}
+
+export interface ExpiryPlanListItem {
+  product_id: number
+  name: string
+  units: number
+  days_left: number
+  expiry_status: string
+  at_risk_units: number
+  value_at_risk: number
+  chosen_plan: 'gentle' | 'balanced' | 'aggressive' | string
+  today_discount_pct: number
+  today_price: number
+  rows: ExpiryPlanRow[]
+  plans: {
+    gentle?: ExpiryPlanOption
+    balanced?: ExpiryPlanOption
+    aggressive?: ExpiryPlanOption
+    [key: string]: ExpiryPlanOption | undefined
+  }
+  reason: string
+  tip: string
+  pair_product_name?: string | null
+  margin_note?: string | null
+  source: 'ai' | 'rules' | string
+}
+
+export interface ExpiryExpiredItem {
+  product_id: number
+  name: string
+  units: number
+  days_left?: number
+  expiry_status?: string
+  loss_at_cost: number
+  action: string
+}
+
+export interface ExpiryOnTrackItem {
+  product_id?: number
+  name: string
+  days_left: number
+  note?: string
+}
+
+export interface ExpiryPlanListResponse {
+  count: number
+  items: ExpiryPlanListItem[]
+  expired_items: ExpiryExpiredItem[]
+  on_track_items: ExpiryOnTrackItem[]
+  source?: string
 }
 
 export interface ProductDetailData extends InventoryProduct {

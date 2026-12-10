@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Edit, PackagePlus, RefreshCw, Tag, Trash2 } from 'lucide-react'
-import { BoldButton, BoldCard, BoldDialog, SkeletonCard, StatusBadge, useToast } from '../../components'
+import { BoldButton, BoldCard, BoldDialog, ExpiryBadge, SkeletonCard, StatusBadge, useToast } from '../../components'
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { inventoryService, offersService, salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
@@ -183,6 +183,11 @@ export function ProductDetailPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <ExpiryBadge
+            expiryStatus={product.expiry_status}
+            daysToExpiry={product.days_to_expiry}
+            onClick={!isStaff ? () => navigate(`/inventory/expiry-plan?product=${product.id}`) : undefined}
+          />
           {bundlePartnerName && (
             <button
               type="button"
@@ -235,36 +240,69 @@ export function ProductDetailPage() {
         )}
       </div>
 
+      {(product.mfg_date || product.expiry_date || (product.expiry_status && product.expiry_status !== 'none')) && (
+        <BoldCard>
+          <div className="mb-2 text-xs font-bold uppercase text-[var(--ss-muted)]">Expiry &amp; Shelf Life</div>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div>
+              <div className="text-[11px] font-semibold text-[var(--ss-muted)]">Manufacturing Date</div>
+              <div className="text-sm font-bold text-[var(--ss-ink)]">{product.mfg_date || '—'}</div>
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold text-[var(--ss-muted)]">Expiry Date</div>
+              <div className="text-sm font-bold text-[var(--ss-ink)]">{product.expiry_date || '—'}</div>
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold text-[var(--ss-muted)]">Status</div>
+              <div className="text-sm font-bold capitalize text-[var(--ss-ink)]">
+                {product.expiry_status && product.expiry_status !== 'none'
+                  ? `${product.expiry_status}${
+                      typeof product.days_to_expiry === 'number'
+                        ? ` (${product.days_to_expiry < 0 ? `${Math.abs(product.days_to_expiry)}d ago` : `${product.days_to_expiry}d left`})`
+                        : ''
+                    }`
+                  : '—'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold text-[var(--ss-muted)]">Shelf Life Used</div>
+              <div className="text-sm font-bold text-[var(--ss-ink)]">
+                {product.shelf_life_used_pct != null ? `${Math.round(product.shelf_life_used_pct)}%` : '—'}
+              </div>
+            </div>
+          </div>
+        </BoldCard>
+      )}
+
       {!isStaff && (
         <BoldCard className="space-y-4">
           <h3 className="text-base font-bold">7-Day Sales History</h3>
-        {history.length === 0 ? (
-          <p className="py-6 text-center text-sm text-[var(--ss-muted)]">
-            No sales recorded for this product in the last 7 days.
-          </p>
-        ) : (
-          <div className="flex h-40 items-end gap-3 pt-2">
-            {history.map((pt) => {
-              const pct = pt.units > 0 ? Math.max((pt.units / maxHistUnits) * 100, 10) : 4
-              return (
-                <div key={pt.date} className="flex flex-1 flex-col items-center gap-1.5">
-                  <span className="text-[11px] font-bold">{pt.units}</span>
-                  <div className="flex h-24 w-full items-end">
-                    <div
-                      style={{ height: `${pct}%` }}
-                      className={`w-full rounded-t-lg border-2 border-[var(--ss-border)] ${
-                        pt.units > 0 ? 'bg-[var(--ss-blue)]' : 'bg-[var(--ss-ink)]/10'
-                      }`}
-                    />
+          {history.length === 0 ? (
+            <p className="py-6 text-center text-sm text-[var(--ss-muted)]">
+              No sales recorded for this product in the last 7 days.
+            </p>
+          ) : (
+            <div className="flex h-40 items-end gap-3 pt-2">
+              {history.map((pt) => {
+                const pct = pt.units > 0 ? Math.max((pt.units / maxHistUnits) * 100, 10) : 4
+                return (
+                  <div key={pt.date} className="flex flex-1 flex-col items-center gap-1.5">
+                    <span className="text-[11px] font-bold">{pt.units}</span>
+                    <div className="flex h-24 w-full items-end">
+                      <div
+                        style={{ height: `${pct}%` }}
+                        className={`w-full rounded-t-lg border-2 border-[var(--ss-border)] ${pt.units > 0 ? 'bg-[var(--ss-blue)]' : 'bg-[var(--ss-ink)]/10'
+                          }`}
+                      />
+                    </div>
+                    <span className="text-[10px] font-semibold text-[var(--ss-muted)]">
+                      {pt.day_label}
+                    </span>
                   </div>
-                  <span className="text-[10px] font-semibold text-[var(--ss-muted)]">
-                    {pt.day_label}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        )}
+                )
+              })}
+            </div>
+          )}
         </BoldCard>
       )}
 

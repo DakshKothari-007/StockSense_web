@@ -1,0 +1,454 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Printer,
+  RefreshCw,
+  Sparkles,
+  Tag,
+} from 'lucide-react'
+import { BoldButton, BoldCard, EmptyState, PageHeader, SkeletonCard } from '../../components'
+import { inventoryService } from '../../services'
+import { useDataRefresh } from '../../store/DataRefreshContext'
+import type {
+  ExpiryExpiredItem,
+  ExpiryOnTrackItem,
+  ExpiryPlanListItem,
+  ExpiryPlanListResponse,
+  ExpiryPlanRow,
+} from '../../types/inventory'
+
+function wholeRs(v: number | null | undefined): string {
+  return `₹${Math.round(Number(v ?? 0)).toLocaleString('en-IN')}`
+}
+
+function wholePct(v: number | null | undefined): string {
+  return `${Math.round(Number(v ?? 0))}%`
+}
+
+export function ExpiryPlanPage() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const targetProductId = useMemo(() => {
+    const raw = searchParams.get('product')
+    const n = raw ? Number(raw) : 0
+    return Number.isFinite(n) && n > 0 ? n : null
+  }, [searchParams])
+
+  const { dataVersion } = useDataRefresh()
+
+  const [data, setData] = useState<ExpiryPlanListResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [expandedId, setExpandedId] = useState<number | null>(targetProductId)
+  const [activeTabByProduct, setActiveTabByProduct] = useState<Record<number, string>>({})
+  const [onTrackOpen, setOnTrackOpen] = useState(false)
+
+  const rowRefs = useRef<Record<number, HTMLDivElement | null>>({})
+  const hasLoadedOnce = useRef(false)
+
+  const fetchPlans = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
+    setError('')
+    try {
+      const res = await inventoryService.getExpiryPlans()
+      const payload = (res.data ?? {}) as unknown as ExpiryPlanListResponse
+      setData({
+        count: Number(payload.count ?? 0),
+        items: Array.isArray(payload.items) ? payload.items : [],
+        expired_items: Array.isArray(payload.expired_items) ? payload.expired_items : [],
+        on_track_items: Array.isArray(payload.on_track_items) ? payload.on_track_items : [],
+        source: payload.source,
+      })
+      hasLoadedOnce.current = true
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+        (err as { message?: string })?.message ||
+        'Could not load expiry offer plans.'
+      setError(msg)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void fetchPlans(hasLoadedOnce.current)
+  }, [fetchPlans, dataVersion])
+
+  useEffect(() => {
+    if (!targetProductId || !data?.items?.length) return
+    const exists = data.items.some((it) => Number(it.product_id) === targetProductId)
+    if (exists) {
+      setExpandedId(targetProductId)
+      const timer = window.setTimeout(() => {
+        rowRefs.current[targetProductId]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 100)
+      return () => window.clearTimeout(timer)
+    }
+  }, [targetProductId, data])
+
+  const items = data?.items ?? []
+  const expiredItems: ExpiryExpiredItem[] = data?.expired_items ?? []
+  const onTrackItems: ExpiryOnTrackItem[] = data?.on_track_items ?? []
+
+  const totalValueAtRisk = useMemo(
+    () => items.reduce((sum, it) => sum + Math.round(Number(it.value_at_risk ?? 0)), 0),
+    [items],
+  )
+  const totalExpiredLoss = useMemo(
+    () => expiredItems.reduce((sum, it) => sum + Math.round(Number(it.loss_at_cost ?? 0)), 0),
+    [expiredItems],
+  )
+
+  const toggleExpand = (item: ExpiryPlanListItem) => {
+    setExpandedId((prev) => (prev === item.product_id ? null : item.product_id))
+    setActiveTabByProduct((prev) =>
+      prev[item.product_id] ? prev : { ...prev, [item.product_id]: item.chosen_plan || 'balanced' },
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="print:hidden">
+        <PageHeader
+          title="Expiry Offer Plans"
+          subtitle="Clear expiring stock before it loses value"
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <BoldButton variant="secondary" size="sm" onClick={() => void fetchPlans(false)}>
+                <RefreshCw className="h-4 w-4" />
+                <span>Refresh</span>
+              </BoldButton>
+              <BoldButton variant="secondary" size="sm" onClick={() => navigate('/inventory')}>
+                <span>Back to Inventory</span>
+              </BoldButton>
+            </div>
+          }
+        />
+      </div>
+
+      {loading && !hasLoadedOnce.current ? (
+        <div className="space-y-4">
+          <BoldCard tone="yellow">
+            <div className="flex items-center gap-3 text-sm font-bold text-[#0B1230]">
+              <Sparkles className="h-5 w-5 animate-pulse" />
+              <span>Generating AI expiry offer plans… This can take a few seconds.</span>
+            </div>
+          </BoldCard>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        </div>
+      ) : error && !data ? (
+        <BoldCard>
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-bold text-[#E5484D]">Failed to load expiry plans</p>
+              <p className="text-sm text-[var(--ss-ink-soft)]">{error}</p>
+            </div>
+            <BoldButton variant="primary" size="sm" onClick={() => void fetchPlans(false)}>
+              <RefreshCw className="h-4 w-4" />
+              <span>Retry</span>
+            </BoldButton>
+          </div>
+        </BoldCard>
+      ) : (
+        <>
+          {/* Top summary */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 print:hidden">
+            <BoldCard tone="yellow">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#0B1230]/75">Products Needing Offers</p>
+              <p className="mt-1 text-2xl font-extrabold text-[#0B1230]">{items.length}</p>
+              <p className="mt-1 text-xs font-semibold text-[#0B1230]/80">Watch &amp; urgent within 30 days</p>
+            </BoldCard>
+
+            <BoldCard tone="peach">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#0B1230]/75">Total Value at Risk</p>
+              <p className="mt-1 text-2xl font-extrabold text-[#0B1230]">{wholeRs(totalValueAtRisk)}</p>
+              <p className="mt-1 text-xs font-semibold text-[#0B1230]/80">At cost price across at-risk units</p>
+            </BoldCard>
+
+            <BoldCard tone="default">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--ss-ink-soft)]">Expired / On Track</p>
+              <p className="mt-1 text-2xl font-extrabold text-[var(--ss-ink)]">
+                {expiredItems.length} expired · {onTrackItems.length} on track
+              </p>
+              <p className="mt-1 text-xs font-semibold text-[var(--ss-ink-soft)]">
+                Expired loss: {wholeRs(totalExpiredLoss)}
+              </p>
+            </BoldCard>
+          </div>
+
+          {/* Red section for expired items */}
+          {expiredItems.length > 0 && (
+            <div className="rounded-2xl border-2 border-[#E5484D] bg-[#E5484D]/10 p-4 dark:bg-[#E5484D]/15 print:hidden">
+              <div className="flex items-center gap-2 text-[#E5484D]">
+                <AlertTriangle className="h-5 w-5 shrink-0" />
+                <h2 className="text-base font-extrabold">Expired Products — Remove From Shelf</h2>
+              </div>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {expiredItems.map((ex) => (
+                  <div
+                    key={ex.product_id}
+                    className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#E5484D]/50 bg-[var(--ss-card)] px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[var(--ss-ink)]">{ex.name}</p>
+                      <p className="text-xs font-semibold text-[#E5484D]">
+                        Remove from shelf, loss Rs {Math.round(Number(ex.loss_at_cost ?? 0))}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-lg bg-[#E5484D] px-2 py-0.5 text-xs font-bold text-white">
+                      {ex.units} units
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Main items list with expandable day-by-day plans */}
+          {items.length === 0 ? (
+            <EmptyState
+              icon={<Clock className="h-7 w-7" />}
+              title="No expiring products need an offer plan"
+              description="Products expiring within 30 days that are at risk of going unsold will appear here."
+            />
+          ) : (
+            <div className="space-y-3 print:hidden">
+              <h2 className="text-base font-extrabold text-[var(--ss-ink)]">Recommended Clearance Plans</h2>
+              {items.map((item) => {
+                const isExpanded = expandedId === item.product_id
+                const activePlanKey = activeTabByProduct[item.product_id] || item.chosen_plan || 'balanced'
+                const activePlan = item.plans?.[activePlanKey] ?? item.plans?.[item.chosen_plan]
+                const rows: ExpiryPlanRow[] = activePlan?.rows ?? item.rows ?? []
+                const isAi = item.source === 'ai'
+
+                return (
+                  <div
+                    key={item.product_id}
+                    ref={(el) => {
+                      rowRefs.current[item.product_id] = el
+                    }}
+                    className={`rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] shadow-[3px_3px_0px_var(--ss-shadow)] transition-all ${
+                      targetProductId === item.product_id ? 'ring-2 ring-[#FFC93C]' : ''
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(item)}
+                      className="flex w-full cursor-pointer flex-col gap-3 p-4 text-left sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        {isExpanded ? (
+                          <ChevronDown className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ss-ink)]" />
+                        ) : (
+                          <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ss-ink)]" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-sm font-extrabold text-[var(--ss-ink)]">{item.name}</span>
+                            <span
+                              className={`rounded-lg border border-[var(--ss-border)] px-2 py-0.5 text-[11px] font-bold ${
+                                item.expiry_status === 'urgent'
+                                  ? 'bg-[#FF9F5A] text-[#0B1230]'
+                                  : 'bg-[#FFC93C] text-[#0B1230]'
+                              }`}
+                            >
+                              {item.days_left === 0 ? 'Today' : `${item.days_left}d left`}
+                            </span>
+                            <span
+                              className={`rounded-lg border border-[var(--ss-border)] px-2 py-0.5 text-[11px] font-bold ${
+                                isAi ? 'bg-[#C9B8FF] text-[#0B1230]' : 'bg-[var(--ss-pale-blue)] text-[var(--ss-ink)]'
+                              }`}
+                            >
+                              {isAi ? 'AI suggestion' : 'Rule-based'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs font-semibold text-[var(--ss-ink-soft)]">
+                            {item.units} units · At risk: {item.at_risk_units} · Value at risk:{' '}
+                            {wholeRs(item.value_at_risk)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3 pl-7 sm:pl-0">
+                        <div className="rounded-xl border border-[var(--ss-border)] bg-[#D9F99D] px-3 py-1.5 text-right">
+                          <p className="text-[10px] font-bold uppercase text-[#0B1230]/75">
+                            {item.chosen_plan} · Today
+                          </p>
+                          <p className="text-sm font-extrabold text-[#0B1230]">
+                            {wholePct(item.today_discount_pct)} off · {wholeRs(item.today_price)}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="border-t-2 border-[var(--ss-border)] p-4 space-y-4">
+                        {/* Advice & metadata */}
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                          {item.reason && (
+                            <div className="rounded-xl border border-[var(--ss-border)] bg-[var(--ss-bg)] p-3">
+                              <p className="text-[11px] font-bold uppercase text-[var(--ss-ink-soft)]">Why this plan</p>
+                              <p className="mt-1 text-sm font-medium text-[var(--ss-ink)]">{item.reason}</p>
+                            </div>
+                          )}
+                          {(item.tip || item.pair_product_name) && (
+                            <div className="rounded-xl border border-[var(--ss-border)] bg-[var(--ss-bg)] p-3">
+                              <p className="text-[11px] font-bold uppercase text-[var(--ss-ink-soft)]">
+                                Merchandising tip
+                              </p>
+                              {item.tip && <p className="mt-1 text-sm font-medium text-[var(--ss-ink)]">{item.tip}</p>}
+                              {item.pair_product_name && (
+                                <p className="mt-1 text-xs font-bold text-[#3D52A0] dark:text-[#93C5FD]">
+                                  Bundle partner: {item.pair_product_name}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {item.margin_note && (
+                          <div className="rounded-xl border border-[#FF9F5A] bg-[#FF9F5A]/15 px-3 py-2 text-xs font-bold text-[var(--ss-ink)]">
+                            {item.margin_note}
+                          </div>
+                        )}
+
+                        {/* Tabs for all 3 plans */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {(['gentle', 'balanced', 'aggressive'] as const).map((pKey) => {
+                            if (!item.plans?.[pKey]) return null
+                            const selected = activePlanKey === pKey
+                            const isChosen = item.chosen_plan === pKey
+                            return (
+                              <button
+                                key={pKey}
+                                type="button"
+                                onClick={() =>
+                                  setActiveTabByProduct((prev) => ({ ...prev, [item.product_id]: pKey }))
+                                }
+                                className={`cursor-pointer rounded-xl border-2 border-[var(--ss-border)] px-3 py-1.5 text-xs font-bold capitalize transition-all ${
+                                  selected
+                                    ? 'bg-[#FFC93C] text-[#0B1230] shadow-[2px_2px_0px_var(--ss-shadow)]'
+                                    : 'bg-[var(--ss-card)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40'
+                                }`}
+                              >
+                                {pKey}
+                                {isChosen ? ' (Recommended)' : ''}
+                              </button>
+                            )
+                          })}
+                        </div>
+
+                        {/* Day-by-day schedule */}
+                        <div className="overflow-x-auto rounded-xl border-2 border-[var(--ss-border)]">
+                          <table className="w-full min-w-[420px] border-collapse text-left text-xs">
+                            <thead>
+                              <tr className="border-b-2 border-[var(--ss-border)] bg-[var(--ss-pale-blue)]/60 text-[var(--ss-ink)]">
+                                <th className="px-3 py-2 font-extrabold">Date</th>
+                                <th className="px-3 py-2 font-extrabold">Discount</th>
+                                <th className="px-3 py-2 font-extrabold">Offer Price</th>
+                                <th className="px-3 py-2 font-extrabold">Profit / Unit</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rows.map((r, idx) => {
+                                const rowPrice = r.price ?? r.offer_price ?? 0
+                                return (
+                                  <tr
+                                    key={`${r.date}-${idx}`}
+                                    className="border-b border-[var(--ss-border)]/40 last:border-b-0"
+                                  >
+                                    <td className="px-3 py-2 font-semibold text-[var(--ss-ink)]">
+                                      {r.is_summary && r.label ? r.label : r.date}
+                                    </td>
+                                    <td className="px-3 py-2 font-bold text-[var(--ss-ink)]">
+                                      {wholePct(r.discount_pct)}
+                                    </td>
+                                    <td className="px-3 py-2 font-extrabold text-[var(--ss-ink)]">
+                                      {wholeRs(rowPrice)}
+                                    </td>
+                                    <td className="px-3 py-2 font-semibold text-[var(--ss-ink-soft)]">
+                                      {r.profit_per_unit !== null && r.profit_per_unit !== undefined
+                                        ? wholeRs(r.profit_per_unit)
+                                        : '—'}
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Today's offers (printable) */}
+          {items.length > 0 && (
+            <BoldCard>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Tag className="h-4 w-4 text-[var(--ss-ink)]" />
+                  <h2 className="text-base font-extrabold text-[var(--ss-ink)]">Today&apos;s Offers</h2>
+                </div>
+                <div className="print:hidden">
+                  <BoldButton variant="secondary" size="sm" onClick={() => window.print()}>
+                    <Printer className="h-4 w-4" />
+                    <span>Print</span>
+                  </BoldButton>
+                </div>
+              </div>
+              <div className="mt-3 divide-y divide-[var(--ss-border)]/30">
+                {items.map((it) => (
+                  <div key={`offer-${it.product_id}`} className="flex items-center justify-between py-2 text-sm">
+                    <span className="font-bold text-[var(--ss-ink)]">{it.name}</span>
+                    <span className="font-extrabold text-[var(--ss-ink)]">
+                      {wholeRs(it.today_price)} ({wholePct(it.today_discount_pct)} off)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </BoldCard>
+          )}
+
+          {/* On-track items collapsed list */}
+          {onTrackItems.length > 0 && (
+            <div className="rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] p-4 print:hidden">
+              <button
+                type="button"
+                onClick={() => setOnTrackOpen((prev) => !prev)}
+                className="flex w-full cursor-pointer items-center justify-between text-left text-sm font-extrabold text-[var(--ss-ink)]"
+              >
+                <span>On-track items ({onTrackItems.length}) — no offer plan needed</span>
+                {onTrackOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              </button>
+              {onTrackOpen && (
+                <div className="mt-3 divide-y divide-[var(--ss-border)]/30">
+                  {onTrackItems.map((ot, idx) => (
+                    <div key={`${ot.name}-${idx}`} className="flex items-center justify-between py-1.5 text-xs">
+                      <span className="font-semibold text-[var(--ss-ink)]">{ot.name}</span>
+                      <span className="font-bold text-[var(--ss-ink-soft)]">{ot.days_left} days left · no plan</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+export default ExpiryPlanPage

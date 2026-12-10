@@ -39,6 +39,8 @@ export function ProductFormPage() {
   const [costPrice, setCostPrice] = useState('')
   const [units, setUnits] = useState('')
   const [minThreshold, setMinThreshold] = useState('10')
+  const [mfgDate, setMfgDate] = useState('')
+  const [expiryDate, setExpiryDate] = useState('')
   const [iconKey, setIconKey] = useState<string>('')
   const [iconAuto, setIconAuto] = useState(false)
   const [iconTouched, setIconTouched] = useState(false)
@@ -60,13 +62,15 @@ export function ProductFormPage() {
         setDescription(p.description || '')
         setPrice(
           suggestedPrice ||
-            String(p.raw_price ?? (Number(String(p.price ?? 0).replace(/[₹,]/g, '')) || 0))
+          String(p.raw_price ?? (Number(String(p.price ?? 0).replace(/[₹,]/g, '')) || 0))
         )
         setCostPrice(
           String(p.raw_cost_price ?? (Number(String(p.cost_price ?? 0).replace(/[₹,]/g, '')) || 0))
         )
         setUnits(String(p.raw_units ?? (Number(p.units) || 0)))
         setMinThreshold(String(p.min_stock_threshold ?? 10))
+        setMfgDate(p.mfg_date || '')
+        setExpiryDate(p.expiry_date || '')
         setIconKey(p.icon_key || '')
         setIconAuto(false)
         setIconTouched(false)
@@ -118,6 +122,8 @@ export function ProductFormPage() {
           cost_price: costNum,
           units: Math.floor(unitsNum),
           min_stock_threshold: Math.floor(minNum),
+          mfg_date: mfgDate.trim() || null,
+          expiry_date: expiryDate.trim() || null,
           icon_key: iconTouched && !iconAuto ? (iconKey || undefined) : undefined,
           icon_auto: iconTouched && iconAuto ? true : undefined,
         })
@@ -135,6 +141,8 @@ export function ProductFormPage() {
           cost_price: costNum,
           units: Math.floor(unitsNum),
           min_stock_threshold: Math.floor(minNum),
+          mfg_date: mfgDate.trim() || null,
+          expiry_date: expiryDate.trim() || null,
           icon_key: iconKey || undefined,
         })
         markStale()
@@ -301,6 +309,54 @@ export function ProductFormPage() {
               value={minThreshold}
               onChange={(e) => setMinThreshold(e.target.value)}
             />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold uppercase tracking-wider text-[var(--ss-ink)]">
+                  Manufacturing date (optional)
+                </label>
+                {mfgDate && (
+                  <button
+                    type="button"
+                    onClick={() => setMfgDate('')}
+                    className="cursor-pointer text-xs font-bold text-[#3D52A0] hover:underline dark:text-[#93C5FD]"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <input
+                type="date"
+                value={mfgDate}
+                onChange={(e) => setMfgDate(e.target.value)}
+                className="w-full rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-sm font-semibold text-[var(--ss-ink)] focus:outline-none focus:ring-2 focus:ring-[#3D52A0]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold uppercase tracking-wider text-[var(--ss-ink)]">
+                  Expiry date (optional)
+                </label>
+                {expiryDate && (
+                  <button
+                    type="button"
+                    onClick={() => setExpiryDate('')}
+                    className="cursor-pointer text-xs font-bold text-[#3D52A0] hover:underline dark:text-[#93C5FD]"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <input
+                type="date"
+                value={expiryDate}
+                onChange={(e) => setExpiryDate(e.target.value)}
+                className="w-full rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-sm font-semibold text-[var(--ss-ink)] focus:outline-none focus:ring-2 focus:ring-[#3D52A0]"
+              />
+            </div>
           </div>
 
           <div className="rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-bg)] p-3 shadow-[3px_3px_0px_var(--ss-shadow)]">

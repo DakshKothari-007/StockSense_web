@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, CheckCheck, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertTriangle, Bell, CheckCheck, Clock, RefreshCw, ShoppingBag, Trash2, Upload } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, EmptyState, PageHeader, SkeletonTable, StatusBadge, useToast } from '../../components'
 import { notificationService } from '../../services'
+import { useAuth } from '../../store/AuthContext'
+import { useDataRefresh } from '../../store/DataRefreshContext'
 import { normalizeApiError } from '../../utils/apiError'
 
 interface NotificationItem {
@@ -16,11 +18,28 @@ interface NotificationItem {
   created_at?: string
 }
 
-const TYPES = ['all', 'low_stock', 'slow_moving', 'sales', 'import']
+const TYPES = ['all', 'low_stock', 'expiry', 'slow_moving', 'sales', 'import']
+
+function getNotificationIcon(type: string) {
+  switch (type) {
+    case 'expiry':
+      return <Clock className="h-4 w-4 shrink-0 text-[#B45309] dark:text-[#FBBF24]" />
+    case 'low_stock':
+      return <AlertTriangle className="h-4 w-4 shrink-0 text-[#E5484D]" />
+    case 'sales':
+      return <ShoppingBag className="h-4 w-4 shrink-0 text-[#3D52A0] dark:text-[#93C5FD]" />
+    case 'import':
+      return <Upload className="h-4 w-4 shrink-0 text-[#3D52A0] dark:text-[#93C5FD]" />
+    default:
+      return <Bell className="h-4 w-4 shrink-0 text-[var(--ss-ink-soft)]" />
+  }
+}
 
 export function NotificationsPage() {
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { isStaff } = useAuth()
+  const { dataVersion } = useDataRefresh()
 
   const [typeFilter, setTypeFilter] = useState('all')
   const [unreadOnly, setUnreadOnly] = useState(false)
@@ -50,16 +69,18 @@ export function NotificationsPage() {
 
   useEffect(() => {
     loadNotifications()
-  }, [loadNotifications])
+  }, [loadNotifications, dataVersion])
 
   const handleMarkRead = async (item: NotificationItem) => {
     try {
       if (!item.is_read) {
-        await notificationService.markRead(item.key).catch(() => {})
+        await notificationService.markRead(item.key).catch(() => { })
         setItems((prev) => prev.map((n) => (n.key === item.key ? { ...n, is_read: true } : n)))
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
       }
-      if (item.type === 'low_stock' && item.product_id) {
+      if (item.type === 'expiry') {
+        navigate(isStaff ? '/inventory?expiry=at_risk' : '/inventory/expiry-plan')
+      } else if (item.type === 'low_stock' && item.product_id) {
         navigate(`/inventory/${item.product_id}`)
       } else if (item.type === 'slow_moving') {
         navigate('/insights/slow-moving')
@@ -98,7 +119,7 @@ export function NotificationsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Notifications"
-        subtitle="Low-stock, slow-moving, sales, and import alerts."
+        subtitle="Low-stock, expiry, slow-moving, sales, and import alerts."
         actions={
           <>
             <BoldButton size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={loadNotifications}>
@@ -143,9 +164,8 @@ export function NotificationsPage() {
             <BoldCard
               key={item.key}
               tone={item.is_read ? 'default' : 'blue'}
-              className={`flex items-start justify-between gap-3 ${
-                item.is_read ? 'opacity-75' : ''
-              }`}
+              className={`flex items-start justify-between gap-3 ${item.is_read ? 'opacity-75' : ''
+                }`}
             >
               <button
                 type="button"
@@ -153,6 +173,7 @@ export function NotificationsPage() {
                 className="min-w-0 flex-1 cursor-pointer text-left"
               >
                 <div className="flex flex-wrap items-center gap-2">
+                  {getNotificationIcon(item.type)}
                   <span className="text-sm font-bold">{item.title}</span>
                   {!item.is_read && <StatusBadge label="NEW" tone="placed" />}
                 </div>

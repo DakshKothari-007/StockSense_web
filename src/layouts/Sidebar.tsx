@@ -4,6 +4,7 @@ import {
   Bell,
   Bot,
   ClipboardList,
+  Clock,
   Home,
   LayoutDashboard,
   LogOut,
@@ -41,6 +42,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: 'Intelligence',
     items: [
       { label: 'Insights Hub', to: '/insights', icon: Sparkles },
+      { label: 'Expiry Plan', to: '/inventory/expiry-plan', icon: Clock },
       { label: 'Bundle Offers', to: '/offers', icon: Tag },
       { label: 'Dukaan Mitra AI', to: '/ai-chat', icon: Bot },
     ],
@@ -126,10 +128,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                     end={item.end}
                     onClick={onClose}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition-all ${
-                        isActive
-                          ? 'border-[var(--ss-border)] bg-[#FFC93C] text-[#0B1230] shadow-[3px_3px_0px_var(--ss-shadow)]'
-                          : 'border-transparent text-[var(--ss-ink)] hover:border-[var(--ss-border)]/25 hover:bg-[var(--ss-pale-blue)]/35'
+                      `flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition-all ${isActive
+                        ? 'border-[var(--ss-border)] bg-[#FFC93C] text-[#0B1230] shadow-[3px_3px_0px_var(--ss-shadow)]'
+                        : 'border-transparent text-[var(--ss-ink)] hover:border-[var(--ss-border)]/25 hover:bg-[var(--ss-pale-blue)]/35'
                       }`
                     }
                   >
@@ -151,9 +152,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           <div className="flex items-center justify-between gap-2 text-[var(--ss-muted)]">
             <span className="truncate">{user?.name || user?.full_name || 'Shop Owner'}</span>
             <span
-              className={`shrink-0 rounded-md border border-[var(--ss-border)] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#0B1230] ${
-                isStaff ? 'bg-[#C9B8FF]' : 'bg-[#FFC93C]'
-              }`}
+              className={`shrink-0 rounded-md border border-[var(--ss-border)] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#0B1230] ${isStaff ? 'bg-[#C9B8FF]' : 'bg-[#FFC93C]'
+                }`}
             >
               {isStaff ? 'Staff' : 'Owner'}
             </span>

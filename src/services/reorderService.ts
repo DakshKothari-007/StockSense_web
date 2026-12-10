@@ -17,7 +17,11 @@ export const reorderService = {
     return data
   },
 
-  async receiveOrder(payload: { order_id?: number; order_no?: string }) {
+  async receiveOrder(payload: {
+    order_id?: number
+    order_no?: string
+    items?: { product_id: number; mfg_date?: string | null; expiry_date?: string | null }[]
+  }) {
     const { data } = await apiClient.post<ApiResponse>('reorder/receive.php', payload)
     return data
   },

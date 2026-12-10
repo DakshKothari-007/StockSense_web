@@ -80,6 +80,9 @@ export interface DashboardSummaryData {
     low_stock_count: number
     out_of_stock_count: number
     slow_moving_count: number
+    watch_count?: number
+    urgent_count?: number
+    expired_count?: number
   }
   top_selling_products: TopSellingProduct[]
   alerts: {

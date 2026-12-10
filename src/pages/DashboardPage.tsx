@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BarChart3,
   Bot,
+  Clock,
   FileSpreadsheet,
   Package,
   Plus,
@@ -184,6 +185,10 @@ export function DashboardPage() {
     summary.inventory.low_stock_count +
     summary.inventory.out_of_stock_count +
     summary.inventory.slow_moving_count
+  const expiredCount = summary.inventory.expired_count ?? 0
+  const urgentCount = summary.inventory.urgent_count ?? 0
+  const watchCount = summary.inventory.watch_count ?? 0
+  const expiringTotal = expiredCount + urgentCount + watchCount
 
   const salesPoints = summary.sales.daily_sales_points.slice(-14)
   const maxSalesAmount = Math.max(...salesPoints.map((p) => p.amount), 1)
@@ -288,8 +293,8 @@ export function DashboardPage() {
         </div>
       </BoldCard>
 
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+      {/* 5 KPI Cards */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
         <StatCard
           label="Today's Sales"
           value={formatINR(summary.sales.today_sales_amount, false)}
@@ -322,6 +327,16 @@ export function DashboardPage() {
           tone="peach"
           onClick={() => navigate('/insights')}
         />
+        <div className="col-span-2 lg:col-span-1">
+          <StatCard
+            label="Expiring"
+            value={expiringTotal}
+            subtitle={`${expiredCount} expired · ${urgentCount} within 10d · ${watchCount} within 30d`}
+            icon={<Clock className="h-4 w-4" />}
+            tone="yellow"
+            onClick={() => navigate('/inventory/expiry-plan')}
+          />
+        </div>
       </div>
 
       {/* Charts Row: Daily Sales Trend + Category Breakdown */}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Download, FileSpreadsheet, Package, Plus, RefreshCw, Search } from 'lucide-react'
 import {
   BoldButton,
@@ -9,6 +9,7 @@ import {
   BoldInput,
   BoldTable,
   EmptyState,
+  ExpiryBadge,
   PageHeader,
   StatusBadge,
   useToast,
@@ -29,6 +30,13 @@ const FILTER_OPTIONS = [
   { label: 'Slow Moving', value: '2' },
 ]
 
+const EXPIRY_FILTER_OPTIONS = [
+  { label: 'All', value: '' },
+  { label: 'Expiring in 30 days', value: 'at_risk' },
+  { label: 'Expiring in 10 days', value: 'urgent' },
+  { label: 'Expired', value: 'expired' },
+]
+
 function extractUnits(p: InventoryProduct): number {
   return p.raw_units ?? (Number(p.units) || 0)
 }
@@ -40,6 +48,7 @@ function extractPrice(p: InventoryProduct): number {
 
 export function InventoryPage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { showToast } = useToast()
   const { isStaff } = useAuth()
   const { dataVersion } = useDataRefresh()
@@ -53,6 +62,7 @@ export function InventoryPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 350)
   const [filter, setFilter] = useState('0')
+  const [expiryFilter, setExpiryFilter] = useState(() => searchParams.get('expiry') || '')
   const [page, setPage] = useState(1)
   const limit = 20
 
@@ -71,6 +81,7 @@ export function InventoryPage() {
       const res = await inventoryService.getProducts({
         search: debouncedSearch.trim() || undefined,
         filter: filter === '0' ? undefined : filter,
+        expiry: expiryFilter || undefined,
         page,
         limit,
       })
@@ -83,7 +94,7 @@ export function InventoryPage() {
       hasLoadedRef.current = true
       setLoading(false)
     }
-  }, [debouncedSearch, filter, page])
+  }, [debouncedSearch, filter, expiryFilter, page])
 
   useEffect(() => {
     loadProducts(hasLoadedRef.current)
@@ -123,7 +134,14 @@ export function InventoryPage() {
         <div className="flex items-center gap-3">
           <ProductAvatar name={p.name} category={p.category} iconKey={p.icon_key} size="sm" />
           <div className="min-w-0">
-            <div className="truncate font-bold">{p.name}</div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="truncate font-bold">{p.name}</span>
+              <ExpiryBadge
+                expiryStatus={p.expiry_status}
+                daysToExpiry={p.days_to_expiry}
+                onClick={!isStaff ? () => navigate(`/inventory/expiry-plan?product=${p.id}`) : undefined}
+              />
+            </div>
             <div className="font-mono text-[11px] text-[var(--ss-muted)]">{p.sku}</div>
           </div>
         </div>
@@ -221,6 +239,26 @@ export function InventoryPage() {
             />
           ))}
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-[var(--ss-muted)]">Expiry:</span>
+        {EXPIRY_FILTER_OPTIONS.map((opt) => (
+          <BoldChip
+            key={opt.value || 'all'}
+            label={opt.label}
+            selected={expiryFilter === opt.value}
+            onClick={() => {
+              setExpiryFilter(opt.value)
+              setPage(1)
+              if (opt.value) {
+                setSearchParams({ expiry: opt.value })
+              } else {
+                setSearchParams({})
+              }
+            }}
+          />
+        ))}
       </div>
 
       {errorMessage ? (

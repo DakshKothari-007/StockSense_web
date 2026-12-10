@@ -12,6 +12,9 @@ export interface BillCartItem {
   unitPrice: number
   availableStock: number
   quantity: number
+  expiryDate?: string | null
+  daysToExpiry?: number | null
+  expiryStatus?: string | null
 }
 
 export interface AppliedOfferItem {
@@ -112,6 +115,9 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
               unitPrice,
               availableStock: stock,
               quantity: 1,
+              expiryDate: product.expiry_date ?? null,
+              daysToExpiry: product.days_to_expiry ?? null,
+              expiryStatus: product.expiry_status ?? null,
             },
           ]
         }

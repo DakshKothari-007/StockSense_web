@@ -4,6 +4,7 @@ import type { ApiResponse } from '../types'
 export interface GetProductsParams {
   search?: string
   filter?: string
+  expiry?: 'watch' | 'urgent' | 'expired' | 'at_risk' | string
   category?: string
   page?: number
   limit?: number
@@ -24,6 +25,8 @@ export interface ProductPayload {
   icon_type?: number
   icon_key?: string | null
   icon_auto?: boolean
+  mfg_date?: string | null
+  expiry_date?: string | null
 }
 
 export const inventoryService = {
@@ -63,6 +66,11 @@ export const inventoryService = {
 
   async importInventoryBatch(payload: { items: Partial<ProductPayload>[]; mode?: 'add_units' | 'set_units' }) {
     const { data } = await apiClient.post<ApiResponse>('inventory/import_inventory.php', payload)
+    return data
+  },
+
+  async getExpiryPlans(params?: { product_id?: number; ai?: 0 | 1; lang?: string }) {
+    const { data } = await apiClient.get<ApiResponse<Record<string, unknown>>>('inventory/expiry_plan.php', { params })
     return data
   },
 }

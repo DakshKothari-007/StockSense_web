@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Plus, ScanBarcode, Search, X } from 'lucide-react'
-import { BoldButton, BoldCard, BoldChip, BoldInput, SkeletonTable, StatusBadge } from '../../components'
+import { BoldButton, BoldCard, BoldChip, BoldDialog, BoldInput, SkeletonTable, StatusBadge } from '../../components'
+import { ExpiryBadge } from '../../components/ExpiryBadge'
 import { BarcodeScannerDialog, type ScannerStatusBanner } from '../../components/BarcodeScannerDialog'
 import { ProductAvatar } from '../../components/ProductAvatar'
 import { useDebounce } from '../../hooks/useDebounce'
@@ -36,6 +37,7 @@ export function AddProductToBillPage() {
       ? { message: 'Multiple products match this barcode. Pick one below.', tone: 'warning' }
       : null
   )
+  const [expiredConfirmProduct, setExpiredConfirmProduct] = useState<InventoryProduct | null>(null)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   const fetchProducts = useCallback(async () => {
@@ -118,6 +120,10 @@ export function AddProductToBillPage() {
         return
       }
 
+      if (product.expiry_status === 'expired') {
+        setExpiredConfirmProduct(product)
+        return
+      }
       addProductToBill(product)
       setScanBanner({ message: `Added: ${name}`, tone: 'success' })
       if (!fromCamera) {
@@ -195,13 +201,12 @@ export function AddProductToBillPage() {
 
       {scanBanner && !scannerOpen && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] px-3.5 py-2.5 text-xs font-bold ${
-            scanBanner.tone === 'error'
-              ? 'bg-[#E5484D] text-white'
-              : scanBanner.tone === 'warning'
-                ? 'bg-[#FFD6A5] text-[#0B1230]'
-                : 'bg-[#C9F7D5] text-[#0B1230]'
-          }`}
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] px-3.5 py-2.5 text-xs font-bold ${scanBanner.tone === 'error'
+            ? 'bg-[#E5484D] text-white'
+            : scanBanner.tone === 'warning'
+              ? 'bg-[#FFD6A5] text-[#0B1230]'
+              : 'bg-[#C9F7D5] text-[#0B1230]'
+            }`}
         >
           <span>{scanBanner.message}</span>
           <div className="flex items-center gap-2">
@@ -252,9 +257,8 @@ export function AddProductToBillPage() {
             return (
               <BoldCard
                 key={pid}
-                className={`flex items-center justify-between gap-3 p-4 ${
-                  isOutOfStock ? 'opacity-50' : ''
-                }`}
+                className={`flex items-center justify-between gap-3 p-4 ${isOutOfStock ? 'opacity-50' : ''
+                  }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <ProductAvatar
@@ -264,7 +268,10 @@ export function AddProductToBillPage() {
                     size="sm"
                   />
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-bold">{product.name}</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-bold">{product.name}</span>
+                      <ExpiryBadge expiryStatus={product.expiry_status} daysToExpiry={product.days_to_expiry} />
+                    </div>
                     <div className="text-xs text-[var(--ss-muted)]">
                       {formatINR(price)} · {stock} in stock
                     </div>
@@ -277,7 +284,13 @@ export function AddProductToBillPage() {
                     size="sm"
                     disabled={isOutOfStock || inBillQty >= stock}
                     leftIcon={<Plus className="h-3.5 w-3.5" />}
-                    onClick={() => addProductToBill(product)}
+                    onClick={() => {
+                      if (product.expiry_status === 'expired') {
+                        setExpiredConfirmProduct(product)
+                      } else {
+                        addProductToBill(product)
+                      }
+                    }}
                   >
                     Add
                   </BoldButton>
@@ -295,6 +308,37 @@ export function AddProductToBillPage() {
         statusBanner={scanBanner}
         onScan={(code) => handleBarcodeLookup(code, true)}
         onClose={() => setScannerOpen(false)}
+      />
+
+      <BoldDialog
+        open={Boolean(expiredConfirmProduct)}
+        onClose={() => setExpiredConfirmProduct(null)}
+        title="Expired product"
+        description={
+          expiredConfirmProduct
+            ? `${expiredConfirmProduct.name} expired on ${expiredConfirmProduct.expiry_date || 'an earlier date'}. Sell anyway?`
+            : undefined
+        }
+        footer={
+          <>
+            <BoldButton variant="secondary" size="sm" onClick={() => setExpiredConfirmProduct(null)}>
+              Cancel
+            </BoldButton>
+            <BoldButton
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                if (expiredConfirmProduct) {
+                  addProductToBill(expiredConfirmProduct)
+                  setScanBanner({ message: `Added: ${expiredConfirmProduct.name}`, tone: 'warning' })
+                }
+                setExpiredConfirmProduct(null)
+              }}
+            >
+              Sell anyway
+            </BoldButton>
+          </>
+        }
       />
     </div>
   )

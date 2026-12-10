@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Minus, Plus, ScanBarcode, Search, Tag, Trash2, X } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, BoldInput, StatusBadge, useToast } from '../../components'
+import { ExpiryBadge } from '../../components/ExpiryBadge'
 import { BarcodeScannerDialog, type ScannerStatusBanner } from '../../components/BarcodeScannerDialog'
 import { BillReceiptDialog, type ReceiptBillData } from '../../components/BillReceiptDialog'
 import { ProductAvatar } from '../../components/ProductAvatar'
@@ -9,6 +10,7 @@ import { salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
 import { useDataRefresh } from '../../store/DataRefreshContext'
 import { useRecordSale } from '../../store/RecordSaleContext'
+import type { InventoryProduct } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { findProductsByExactSku } from '../../utils/barcodeSku'
 import { formatINR } from '../../utils/formatters'
@@ -18,6 +20,7 @@ export function RecordSalePage() {
   const { user, isStaff } = useAuth()
   const { markStale } = useDataRefresh()
   const { showToast } = useToast()
+  const [expiredConfirmProduct, setExpiredConfirmProduct] = useState<InventoryProduct | null>(null)
   const {
     billNo,
     items,
@@ -84,6 +87,10 @@ export function RecordSalePage() {
         return
       }
 
+      if (product.expiry_status === 'expired') {
+        setExpiredConfirmProduct(product)
+        return
+      }
       addProductToBill(product)
       setScanBanner({ message: `Added: ${name}`, tone: 'success' })
       if (!fromCamera) {
@@ -143,11 +150,11 @@ export function RecordSalePage() {
           data?.items && data.items.length > 0
             ? data.items
             : items.map((i) => ({
-                name: i.name,
-                quantity: i.quantity,
-                unit_price: i.unitPrice,
-                line_total: i.quantity * i.unitPrice,
-              })),
+              name: i.name,
+              quantity: i.quantity,
+              unit_price: i.unitPrice,
+              line_total: i.quantity * i.unitPrice,
+            })),
       })
 
       clearBill()
@@ -238,13 +245,12 @@ export function RecordSalePage() {
 
       {scanBanner && !scannerOpen && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] px-3.5 py-2.5 text-xs font-bold ${
-            scanBanner.tone === 'error'
-              ? 'bg-[#E5484D] text-white'
-              : scanBanner.tone === 'warning'
-                ? 'bg-[#FFD6A5] text-[#0B1230]'
-                : 'bg-[#C9F7D5] text-[#0B1230]'
-          }`}
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] px-3.5 py-2.5 text-xs font-bold ${scanBanner.tone === 'error'
+            ? 'bg-[#E5484D] text-white'
+            : scanBanner.tone === 'warning'
+              ? 'bg-[#FFD6A5] text-[#0B1230]'
+              : 'bg-[#C9F7D5] text-[#0B1230]'
+            }`}
         >
           <span>{scanBanner.message}</span>
           <div className="flex items-center gap-2">
@@ -290,7 +296,10 @@ export function RecordSalePage() {
                   <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                     <ProductAvatar name={item.name} category={item.category} iconKey={item.iconKey} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-bold">{item.name}</div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-bold">{item.name}</span>
+                        <ExpiryBadge expiryStatus={item.expiryStatus} daysToExpiry={item.daysToExpiry} />
+                      </div>
                       <div className="truncate text-xs text-[var(--ss-muted)]">
                         {formatINR(item.unitPrice)} · {item.availableStock} in stock
                       </div>
@@ -443,6 +452,37 @@ export function RecordSalePage() {
         statusBanner={scanBanner}
         onScan={(code) => handleBarcodeLookup(code, true)}
         onClose={() => setScannerOpen(false)}
+      />
+
+      <BoldDialog
+        open={Boolean(expiredConfirmProduct)}
+        onClose={() => setExpiredConfirmProduct(null)}
+        title="Expired product"
+        description={
+          expiredConfirmProduct
+            ? `${expiredConfirmProduct.name} expired on ${expiredConfirmProduct.expiry_date || 'an earlier date'}. Sell anyway?`
+            : undefined
+        }
+        footer={
+          <>
+            <BoldButton variant="secondary" size="sm" onClick={() => setExpiredConfirmProduct(null)}>
+              Cancel
+            </BoldButton>
+            <BoldButton
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                if (expiredConfirmProduct) {
+                  addProductToBill(expiredConfirmProduct)
+                  setScanBanner({ message: `Added: ${expiredConfirmProduct.name}`, tone: 'warning' })
+                }
+                setExpiredConfirmProduct(null)
+              }}
+            >
+              Sell anyway
+            </BoldButton>
+          </>
+        }
       />
     </div>
   )

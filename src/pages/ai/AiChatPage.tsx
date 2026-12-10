@@ -43,6 +43,55 @@ interface AiSuggestion {
   message: string
 }
 
+interface ChatPlanRow {
+  date: string
+  days_left: number
+  discount_pct: number
+  price: number
+}
+
+interface ChatPlanCard {
+  product_id: number
+  product_name: string
+  units: number
+  days_left: number
+  at_risk_units: number
+  value_at_risk: number
+  chosen_plan: string
+  plans: Record<string, { rows: ChatPlanRow[] }>
+  reason?: string
+  tip?: string
+  pair_product_name?: string | null
+  margin_note?: string | null
+  source?: string
+}
+
+interface ChatPlanSummaryItem {
+  product_id: number
+  name?: string
+  chosen_plan: string
+  today_discount_pct: number
+  today_price: number
+  days_left: number
+}
+
+interface ChatExpiredItem {
+  product_id: number
+  name: string
+  units: number
+  loss_at_cost: number
+  action?: string
+}
+
+interface ChatExpiringListItem {
+  product_id: number
+  name: string
+  days_to_expiry: number | null
+  expiry_status: string
+  units: number
+  value_at_risk: number
+}
+
 interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -50,6 +99,10 @@ interface ChatMessage {
   cards?: AiCard[]
   actions?: AiAction[]
   suggestions?: AiSuggestion[]
+  plan_card?: ChatPlanCard
+  plan_summary_list?: ChatPlanSummaryItem[]
+  expired_items?: ChatExpiredItem[]
+  expiring_list?: ChatExpiringListItem[]
   isError?: boolean
   retryPrompt?: string
 }
@@ -218,6 +271,9 @@ function loadUserHistory(userId: number | undefined): ChatMessage[] {
 
 function resolveActionRoute(target?: string, productId?: number): string {
   const t = (target || '').toLowerCase()
+  if (t.includes('expiry_plan') || t === 'plan') {
+    return productId ? `/inventory/expiry-plan?product=${productId}` : '/inventory/expiry-plan'
+  }
   if (t.includes('product_detail') && productId) return `/inventory/${productId}`
   if (t.includes('inventory')) return '/inventory'
   if (t.includes('record_sale')) return '/sales/record'
@@ -386,6 +442,10 @@ export function AiChatPage() {
       const cards = normalizeCards(d.cards)
       const actions = normalizeActions(d.actions)
       const suggestions = normalizeSuggestions(d.suggestions)
+      const planCard = d.plan_card && typeof d.plan_card === 'object' ? (d.plan_card as ChatPlanCard) : undefined
+      const planSummaryList = Array.isArray(d.plan_summary_list) ? (d.plan_summary_list as ChatPlanSummaryItem[]) : undefined
+      const expiredItems = Array.isArray(d.expired_items) ? (d.expired_items as ChatExpiredItem[]) : undefined
+      const expiringList = Array.isArray(d.expiring_list) ? (d.expiring_list as ChatExpiringListItem[]) : undefined
 
       setMessages((prev) => [
         ...prev,
@@ -396,6 +456,10 @@ export function AiChatPage() {
           cards,
           actions,
           suggestions,
+          plan_card: planCard,
+          plan_summary_list: planSummaryList,
+          expired_items: expiredItems,
+          expiring_list: expiringList,
         },
       ])
       speakText(answer)
@@ -535,15 +599,145 @@ export function AiChatPage() {
                 className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[88%] rounded-2xl border-2 border-[var(--ss-border)] px-4 py-3 ${
-                    m.role === 'user'
-                      ? 'bg-[#FFC93C] font-medium text-[#0B1230]'
-                      : m.isError
-                        ? 'bg-[#E5484D]/15 text-[var(--ss-ink)]'
-                        : 'bg-[var(--ss-raised)] text-[var(--ss-ink)]'
-                  }`}
+                  className={`max-w-[88%] rounded-2xl border-2 border-[var(--ss-border)] px-4 py-3 ${m.role === 'user'
+                    ? 'bg-[#FFC93C] font-medium text-[#0B1230]'
+                    : m.isError
+                      ? 'bg-[#E5484D]/15 text-[var(--ss-ink)]'
+                      : 'bg-[var(--ss-raised)] text-[var(--ss-ink)]'
+                    }`}
                 >
                   <FormattedAnswer text={m.text} />
+
+                  {m.plan_card && (
+                    <div className="mt-3 space-y-2.5 rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-extrabold text-[var(--ss-ink)]">
+                            {m.plan_card.product_name}
+                          </div>
+                          <div className="text-[11px] font-semibold text-[var(--ss-muted)]">
+                            {m.plan_card.days_left}d left · {m.plan_card.at_risk_units} at risk · Loss at cost ₹
+                            {Math.round(Number(m.plan_card.value_at_risk ?? 0))}
+                          </div>
+                        </div>
+                        <BoldButton
+                          size="sm"
+                          variant="primary"
+                          onClick={() => navigate(`/inventory/expiry-plan?product=${m.plan_card!.product_id}`)}
+                        >
+                          View plan
+                        </BoldButton>
+                      </div>
+                      {m.plan_card.margin_note && (
+                        <div className="rounded-lg bg-[#FF9F5A]/20 px-2.5 py-1 text-[11px] font-bold text-[var(--ss-ink)]">
+                          {m.plan_card.margin_note}
+                        </div>
+                      )}
+                      {m.plan_card.plans?.[m.plan_card.chosen_plan]?.rows && (
+                        <div className="overflow-x-auto rounded-lg border border-[var(--ss-border)]">
+                          <table className="w-full border-collapse text-left text-[11px]">
+                            <thead>
+                              <tr className="border-b border-[var(--ss-border)] bg-[var(--ss-pale-blue)]/50">
+                                <th className="px-2 py-1 font-bold">Date</th>
+                                <th className="px-2 py-1 font-bold">Discount</th>
+                                <th className="px-2 py-1 font-bold">Price</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {m.plan_card.plans[m.plan_card.chosen_plan].rows.map((r, rIdx) => (
+                                <tr key={`${r.date}-${rIdx}`} className="border-b border-[var(--ss-border)]/20 last:border-b-0">
+                                  <td className="px-2 py-1 font-semibold">{r.date}</td>
+                                  <td className="px-2 py-1 font-bold">{Math.round(r.discount_pct)}%</td>
+                                  <td className="px-2 py-1 font-extrabold">₹{Math.round(r.price)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      {m.plan_card.reason && <p className="text-xs text-[var(--ss-ink)]">{m.plan_card.reason}</p>}
+                      {m.plan_card.tip && (
+                        <p className="text-xs font-semibold text-[var(--ss-muted)]">Tip: {m.plan_card.tip}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {m.plan_summary_list && m.plan_summary_list.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {m.plan_summary_list.map((ps) => (
+                        <div
+                          key={`ps-${ps.product_id}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-extrabold text-[var(--ss-ink)]">
+                              {ps.name || `Product #${ps.product_id}`}
+                            </div>
+                            <div className="text-[11px] font-semibold text-[var(--ss-muted)]">
+                              {ps.days_left}d left · {ps.chosen_plan} · {Math.round(ps.today_discount_pct)}% off · ₹
+                              {Math.round(ps.today_price)}
+                            </div>
+                          </div>
+                          <BoldButton
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => navigate(`/inventory/expiry-plan?product=${ps.product_id}`)}
+                          >
+                            View plan
+                          </BoldButton>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {m.expired_items && m.expired_items.length > 0 && (
+                    <div className="mt-3 space-y-1.5">
+                      {m.expired_items.map((ex) => (
+                        <div
+                          key={`ex-${ex.product_id}`}
+                          className="flex items-center justify-between gap-2 rounded-xl border-2 border-[#E5484D] bg-[#E5484D]/15 px-3 py-2 text-xs"
+                        >
+                          <span className="font-extrabold text-[var(--ss-ink)]">{ex.name}</span>
+                          <span className="font-bold text-[#E5484D]">
+                            Remove from shelf · Loss ₹{Math.round(ex.loss_at_cost)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {m.expiring_list && m.expiring_list.length > 0 && (
+                    <div className="mt-3 space-y-1.5">
+                      {m.expiring_list.map((el) => (
+                        <button
+                          key={`el-${el.product_id}`}
+                          type="button"
+                          onClick={() => navigate(`/inventory/expiry-plan?product=${el.product_id}`)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-left text-xs hover:bg-[var(--ss-pale-blue)]/40"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-extrabold text-[var(--ss-ink)]">{el.name}</div>
+                            <div className="text-[11px] text-[var(--ss-muted)]">
+                              {el.units} units · Value at risk ₹{Math.round(el.value_at_risk)}
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-lg border border-[var(--ss-border)] px-2 py-0.5 text-[11px] font-bold ${
+                              el.expiry_status === 'expired'
+                                ? 'bg-[#E5484D] text-white'
+                                : 'bg-[#FFC93C] text-[#0B1230]'
+                            }`}
+                          >
+                            {el.expiry_status === 'expired'
+                              ? 'Expired'
+                              : el.days_to_expiry === 0
+                                ? 'Today'
+                                : `${el.days_to_expiry}d left`}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {m.isError && m.retryPrompt && (
                     <div className="mt-2.5">
@@ -678,9 +872,8 @@ export function AiChatPage() {
               type="button"
               onClick={handleVoiceInput}
               aria-label="Voice input"
-              className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] ${
-                listening ? 'bg-[#E5484D] text-white' : 'bg-[var(--ss-raised)]'
-              }`}
+              className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 border-[var(--ss-border)] ${listening ? 'bg-[#E5484D] text-white' : 'bg-[var(--ss-raised)]'
+                }`}
             >
               {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
