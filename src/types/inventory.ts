@@ -88,6 +88,7 @@ export interface ExpiryPlanListResponse {
   items: ExpiryPlanListItem[]
   expired_items: ExpiryExpiredItem[]
   on_track_items: ExpiryOnTrackItem[]
+  expired_loss_total?: number
   source?: string
 }
 

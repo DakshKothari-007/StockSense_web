@@ -73,4 +73,11 @@ export const inventoryService = {
     const { data } = await apiClient.get<ApiResponse<Record<string, unknown>>>('inventory/expiry_plan.php', { params })
     return data
   },
+
+  async writeOffExpired(productId: number) {
+    const { data } = await apiClient.post<
+      ApiResponse<{ product_id: number; units_removed: number; loss: number; new_status: string }>
+    >('inventory/write_off_expired.php', { product_id: productId })
+    return data
+  },
 }

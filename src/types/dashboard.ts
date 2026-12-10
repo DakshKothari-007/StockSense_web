@@ -83,6 +83,7 @@ export interface DashboardSummaryData {
     watch_count?: number
     urgent_count?: number
     expired_count?: number
+    expired_loss_total?: number
   }
   top_selling_products: TopSellingProduct[]
   alerts: {

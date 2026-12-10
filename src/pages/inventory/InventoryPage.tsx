@@ -51,7 +51,7 @@ export function InventoryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { showToast } = useToast()
   const { isStaff } = useAuth()
-  const { dataVersion } = useDataRefresh()
+  const { dataVersion, markStale } = useDataRefresh()
   const hasLoadedRef = useRef(false)
 
   const [products, setProducts] = useState<InventoryProduct[]>([])
@@ -71,6 +71,8 @@ export function InventoryPage() {
     `stocksense_products_${new Date().toISOString().slice(0, 10)}.csv`
   )
   const [exporting, setExporting] = useState(false)
+  const [writeOffProduct, setWriteOffProduct] = useState<InventoryProduct | null>(null)
+  const [writingOff, setWritingOff] = useState(false)
 
   const loadProducts = useCallback(async (quiet?: unknown) => {
     if (quiet !== true) {
@@ -126,6 +128,32 @@ export function InventoryPage() {
     }
   }
 
+  const handleWriteOffExpired = async () => {
+    if (!writeOffProduct || writingOff) return
+    setWritingOff(true)
+    try {
+      const res = await inventoryService.writeOffExpired(Number(writeOffProduct.id))
+      const unitsRemoved = Math.round(Number(res.data?.units_removed ?? extractUnits(writeOffProduct)))
+      const loss = Math.round(Number(res.data?.loss ?? 0))
+      showToast({
+        type: 'success',
+        title: `${unitsRemoved} units removed, loss Rs ${loss}`,
+        message: writeOffProduct.name,
+      })
+      setWriteOffProduct(null)
+      markStale()
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Write-off failed',
+        message: normalizeApiError(err, 'Could not remove expired stock.').message,
+      })
+    } finally {
+      setWritingOff(false)
+    }
+  }
+
   const columns: TableColumn<InventoryProduct>[] = [
     {
       key: 'name',
@@ -167,9 +195,30 @@ export function InventoryPage() {
       render: (p) => {
         const units = extractUnits(p)
         const min = p.min_stock_threshold ?? 10
-        if (units <= 0) return <StatusBadge label="Out of stock" tone="out_of_stock" />
-        if (units <= min) return <StatusBadge label="Low stock" tone="low_stock" />
-        return <StatusBadge label="In stock" tone="in_stock" />
+        const showRemoveBtn = !isStaff && p.expiry_status === 'expired' && units > 0
+        return (
+          <div className="flex flex-col items-center gap-1">
+            {units <= 0 ? (
+              <StatusBadge label="Out of stock" tone="out_of_stock" />
+            ) : units <= min ? (
+              <StatusBadge label="Low stock" tone="low_stock" />
+            ) : (
+              <StatusBadge label="In stock" tone="in_stock" />
+            )}
+            {showRemoveBtn && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setWriteOffProduct(p)
+                }}
+                className="cursor-pointer rounded-lg border border-[#E5484D] bg-[#E5484D]/10 px-2 py-0.5 text-[10px] font-bold text-[#E5484D] hover:bg-[#E5484D] hover:text-white"
+              >
+                Remove expired stock
+              </button>
+            )}
+          </div>
+        )
       },
     },
   ]
@@ -350,6 +399,32 @@ export function InventoryPage() {
           onChange={(e) => setExportFileName(e.target.value)}
         />
       </BoldDialog>
+
+      <BoldDialog
+        open={Boolean(writeOffProduct)}
+        onClose={() => !writingOff && setWriteOffProduct(null)}
+        title="Remove expired stock?"
+        description={
+          writeOffProduct
+            ? (() => {
+                const u = extractUnits(writeOffProduct)
+                const cost = writeOffProduct.raw_cost_price ?? (Number(String(writeOffProduct.cost_price ?? 0).replace(/[₹,]/g, '')) || 0)
+                const estLoss = Math.round(u * cost)
+                return `Remove ${u} units of ${writeOffProduct.name}? Loss at cost: Rs ${estLoss}. This cannot be undone.`
+              })()
+            : undefined
+        }
+        footer={
+          <>
+            <BoldButton variant="secondary" size="sm" disabled={writingOff} onClick={() => setWriteOffProduct(null)}>
+              Cancel
+            </BoldButton>
+            <BoldButton variant="danger" size="sm" loading={writingOff} onClick={() => void handleWriteOffExpired()}>
+              Remove
+            </BoldButton>
+          </>
+        }
+      />
     </div>
   )
 }

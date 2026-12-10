@@ -189,6 +189,7 @@ export function DashboardPage() {
   const urgentCount = summary.inventory.urgent_count ?? 0
   const watchCount = summary.inventory.watch_count ?? 0
   const expiringTotal = expiredCount + urgentCount + watchCount
+  const expiredLossTotal = Math.round(Number(summary.inventory.expired_loss_total ?? 0))
 
   const salesPoints = summary.sales.daily_sales_points.slice(-14)
   const maxSalesAmount = Math.max(...salesPoints.map((p) => p.amount), 1)
@@ -331,7 +332,11 @@ export function DashboardPage() {
           <StatCard
             label="Expiring"
             value={expiringTotal}
-            subtitle={`${expiredCount} expired · ${urgentCount} within 10d · ${watchCount} within 30d`}
+            subtitle={
+              expiredLossTotal > 0
+                ? `${expiredCount} exp · ${urgentCount} 10d · ${watchCount} 30d · Expired loss, last 30 days: Rs ${expiredLossTotal}`
+                : `${expiredCount} expired · ${urgentCount} within 10d · ${watchCount} within 30d`
+            }
             icon={<Clock className="h-4 w-4" />}
             tone="yellow"
             onClick={() => navigate('/inventory/expiry-plan')}

@@ -25,6 +25,8 @@ export function ProductDetailPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [writeOffDialogOpen, setWriteOffDialogOpen] = useState(false)
+  const [writingOff, setWritingOff] = useState(false)
 
   const loadDetail = useCallback(async (quiet?: unknown) => {
     if (!id) return
@@ -91,6 +93,33 @@ export function ProductDetailPage() {
     }
   }
 
+  const handleWriteOffExpired = async () => {
+    if (!product || writingOff) return
+    setWritingOff(true)
+    try {
+      const res = await inventoryService.writeOffExpired(Number(product.id))
+      const unitsRemoved = Math.round(Number(res.data?.units_removed ?? 0))
+      const loss = Math.round(Number(res.data?.loss ?? 0))
+      showToast({
+        type: 'success',
+        title: `${unitsRemoved} units removed, loss Rs ${loss}`,
+        message: product.name,
+      })
+      setWriteOffDialogOpen(false)
+      markStale()
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
+      await loadDetail(true)
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Write-off failed',
+        message: normalizeApiError(err, 'Could not remove expired stock.').message,
+      })
+    } finally {
+      setWritingOff(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="grid gap-4 sm:grid-cols-2">
@@ -136,6 +165,15 @@ export function ProductDetailPage() {
 
         {!isStaff && (
           <div className="flex flex-wrap gap-2">
+            {product.expiry_status === 'expired' && units > 0 && (
+              <BoldButton
+                size="sm"
+                variant="danger"
+                onClick={() => setWriteOffDialogOpen(true)}
+              >
+                Remove expired stock
+              </BoldButton>
+            )}
             <BoldButton
               size="sm"
               variant="secondary"
@@ -256,11 +294,10 @@ export function ProductDetailPage() {
               <div className="text-[11px] font-semibold text-[var(--ss-muted)]">Status</div>
               <div className="text-sm font-bold capitalize text-[var(--ss-ink)]">
                 {product.expiry_status && product.expiry_status !== 'none'
-                  ? `${product.expiry_status}${
-                      typeof product.days_to_expiry === 'number'
-                        ? ` (${product.days_to_expiry < 0 ? `${Math.abs(product.days_to_expiry)}d ago` : `${product.days_to_expiry}d left`})`
-                        : ''
-                    }`
+                  ? `${product.expiry_status}${typeof product.days_to_expiry === 'number'
+                    ? ` (${product.days_to_expiry < 0 ? `${Math.abs(product.days_to_expiry)}d ago` : `${product.days_to_expiry}d left`})`
+                    : ''
+                  }`
                   : '—'}
               </div>
             </div>
@@ -318,6 +355,23 @@ export function ProductDetailPage() {
             </BoldButton>
             <BoldButton variant="danger" size="sm" loading={deleting} onClick={handleDelete}>
               Delete product
+            </BoldButton>
+          </>
+        }
+      />
+
+      <BoldDialog
+        open={writeOffDialogOpen}
+        onClose={() => !writingOff && setWriteOffDialogOpen(false)}
+        title="Remove expired stock?"
+        description={`Remove ${units} units of ${product.name}? Loss at cost: Rs ${Math.round(units * costPrice)}. This cannot be undone.`}
+        footer={
+          <>
+            <BoldButton variant="secondary" size="sm" disabled={writingOff} onClick={() => setWriteOffDialogOpen(false)}>
+              Cancel
+            </BoldButton>
+            <BoldButton variant="danger" size="sm" loading={writingOff} onClick={() => void handleWriteOffExpired()}>
+              Remove
             </BoldButton>
           </>
         }

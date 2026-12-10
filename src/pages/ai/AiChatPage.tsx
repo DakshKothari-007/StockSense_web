@@ -722,11 +722,10 @@ export function AiChatPage() {
                             </div>
                           </div>
                           <span
-                            className={`shrink-0 rounded-lg border border-[var(--ss-border)] px-2 py-0.5 text-[11px] font-bold ${
-                              el.expiry_status === 'expired'
-                                ? 'bg-[#E5484D] text-white'
-                                : 'bg-[#FFC93C] text-[#0B1230]'
-                            }`}
+                            className={`shrink-0 rounded-lg border border-[var(--ss-border)] px-2 py-0.5 text-[11px] font-bold ${el.expiry_status === 'expired'
+                              ? 'bg-[#E5484D] text-white'
+                              : 'bg-[#FFC93C] text-[#0B1230]'
+                              }`}
                           >
                             {el.expiry_status === 'expired'
                               ? 'Expired'

@@ -10,9 +10,10 @@ import {
   Sparkles,
   Tag,
 } from 'lucide-react'
-import { BoldButton, BoldCard, EmptyState, PageHeader, SkeletonCard } from '../../components'
+import { BoldButton, BoldCard, BoldDialog, EmptyState, PageHeader, SkeletonCard, useToast } from '../../components'
 import { inventoryService } from '../../services'
 import { useDataRefresh } from '../../store/DataRefreshContext'
+import { normalizeApiError } from '../../utils/apiError'
 import type {
   ExpiryExpiredItem,
   ExpiryOnTrackItem,
@@ -38,7 +39,8 @@ export function ExpiryPlanPage() {
     return Number.isFinite(n) && n > 0 ? n : null
   }, [searchParams])
 
-  const { dataVersion } = useDataRefresh()
+  const { dataVersion, markStale } = useDataRefresh()
+  const { showToast } = useToast()
 
   const [data, setData] = useState<ExpiryPlanListResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -46,6 +48,8 @@ export function ExpiryPlanPage() {
   const [expandedId, setExpandedId] = useState<number | null>(targetProductId)
   const [activeTabByProduct, setActiveTabByProduct] = useState<Record<number, string>>({})
   const [onTrackOpen, setOnTrackOpen] = useState(false)
+  const [writeOffTarget, setWriteOffTarget] = useState<ExpiryExpiredItem | null>(null)
+  const [writingOff, setWritingOff] = useState(false)
 
   const rowRefs = useRef<Record<number, HTMLDivElement | null>>({})
   const hasLoadedOnce = useRef(false)
@@ -61,6 +65,7 @@ export function ExpiryPlanPage() {
         items: Array.isArray(payload.items) ? payload.items : [],
         expired_items: Array.isArray(payload.expired_items) ? payload.expired_items : [],
         on_track_items: Array.isArray(payload.on_track_items) ? payload.on_track_items : [],
+        expired_loss_total: Number(payload.expired_loss_total ?? 0),
         source: payload.source,
       })
       hasLoadedOnce.current = true
@@ -103,6 +108,41 @@ export function ExpiryPlanPage() {
     () => expiredItems.reduce((sum, it) => sum + Math.round(Number(it.loss_at_cost ?? 0)), 0),
     [expiredItems],
   )
+
+  const handleWriteOff = async () => {
+    if (!writeOffTarget || writingOff) return
+    setWritingOff(true)
+    try {
+      const res = await inventoryService.writeOffExpired(writeOffTarget.product_id)
+      const unitsRemoved = Math.round(Number(res.data?.units_removed ?? writeOffTarget.units ?? 0))
+      const loss = Math.round(Number(res.data?.loss ?? writeOffTarget.loss_at_cost ?? 0))
+      showToast({
+        type: 'success',
+        title: `${unitsRemoved} units removed, loss Rs ${loss}`,
+        message: writeOffTarget.name,
+      })
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              expired_items: prev.expired_items.filter((x) => x.product_id !== writeOffTarget.product_id),
+              expired_loss_total: Math.round(Number(prev.expired_loss_total ?? 0)) + loss,
+            }
+          : prev,
+      )
+      setWriteOffTarget(null)
+      markStale()
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Write-off failed',
+        message: normalizeApiError(err, 'Could not remove expired stock.').message,
+      })
+    } finally {
+      setWritingOff(false)
+    }
+  }
 
   const toggleExpand = (item: ExpiryPlanListItem) => {
     setExpandedId((prev) => (prev === item.product_id ? null : item.product_id))
@@ -180,7 +220,7 @@ export function ExpiryPlanPage() {
                 {expiredItems.length} expired · {onTrackItems.length} on track
               </p>
               <p className="mt-1 text-xs font-semibold text-[var(--ss-ink-soft)]">
-                Expired loss: {wholeRs(totalExpiredLoss)}
+                Expired loss, last 30 days: Rs {Math.round(Number(data?.expired_loss_total ?? totalExpiredLoss))}
               </p>
             </BoldCard>
           </div>
@@ -196,17 +236,26 @@ export function ExpiryPlanPage() {
                 {expiredItems.map((ex) => (
                   <div
                     key={ex.product_id}
-                    className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#E5484D]/50 bg-[var(--ss-card)] px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#E5484D]/50 bg-[var(--ss-card)] px-3 py-2"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-[var(--ss-ink)]">{ex.name}</p>
                       <p className="text-xs font-semibold text-[#E5484D]">
                         Remove from shelf, loss Rs {Math.round(Number(ex.loss_at_cost ?? 0))}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-lg bg-[#E5484D] px-2 py-0.5 text-xs font-bold text-white">
-                      {ex.units} units
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-lg bg-[#E5484D] px-2 py-0.5 text-xs font-bold text-white">
+                        {ex.units} units
+                      </span>
+                      <BoldButton
+                        size="sm"
+                        variant="danger"
+                        onClick={() => setWriteOffTarget(ex)}
+                      >
+                        Remove expired stock
+                      </BoldButton>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -447,6 +496,37 @@ export function ExpiryPlanPage() {
           )}
         </>
       )}
+
+      <BoldDialog
+        open={Boolean(writeOffTarget)}
+        onClose={() => !writingOff && setWriteOffTarget(null)}
+        title="Remove expired stock?"
+        description={
+          writeOffTarget
+            ? `Remove ${writeOffTarget.units} units of ${writeOffTarget.name}? Loss at cost: Rs ${Math.round(Number(writeOffTarget.loss_at_cost ?? 0))}. This cannot be undone.`
+            : undefined
+        }
+        footer={
+          <>
+            <BoldButton
+              variant="secondary"
+              size="sm"
+              disabled={writingOff}
+              onClick={() => setWriteOffTarget(null)}
+            >
+              Cancel
+            </BoldButton>
+            <BoldButton
+              variant="danger"
+              size="sm"
+              loading={writingOff}
+              onClick={() => void handleWriteOff()}
+            >
+              Remove
+            </BoldButton>
+          </>
+        }
+      />
     </div>
   )
 }
