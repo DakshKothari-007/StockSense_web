@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { authService, getStoredToken, registerUnauthorizedHandler, setStoredToken } from '../services'
+import { authService, getStoredToken, registerUnauthorizedHandler, setStoredToken, settingsService } from '../services'
 import type { StoreProfile } from '../types'
 import { ENV } from '../utils/env'
 import type { AvatarCode } from '../utils/avatarUrl'
@@ -51,7 +51,6 @@ function clearPerUserBrowserStorage() {
       if (k && k.startsWith('stocksense_')) keysToRemove.push(k)
     }
     keysToRemove.forEach((k) => sessionStorage.removeItem(k))
-    localStorage.removeItem('stocksense_theme_mode')
   } catch {
     // Ignore storage access errors
   }
@@ -88,6 +87,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStoredToken(nextToken)
     writeCachedUser(nextUser)
     setToken(nextToken)
+
+    // For owner logins, read saved theme_mode from backend (Light/Dark wins over System)
+    if ((nextUser.role || 'owner').toLowerCase() !== 'staff') {
+      settingsService
+        .getSettings()
+        .then((res) => {
+          const mode = (res.data as { appearance?: { theme_mode?: string } } | undefined)?.appearance?.theme_mode
+          if (mode === 'LIGHT' || mode === 'DARK') {
+            window.dispatchEvent(new CustomEvent('stocksense:theme-sync', { detail: mode }))
+          }
+        })
+        .catch(() => {
+          // Keep current local theme if settings fetch fails
+        })
+    }
   }, [])
 
   const updateUser = useCallback((nextUser: AuthUser) => {

@@ -4,7 +4,7 @@ import { ExternalLink, HelpCircle, RotateCcw, Save } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, BoldInput, BoldSelect, SkeletonCard, useToast } from '../../components'
 import { settingsService } from '../../services'
 import { useDataRefresh } from '../../store/DataRefreshContext'
-import { useTheme, type ThemeMode } from '../../store/ThemeContext'
+import { THEME_STORAGE_KEY, useTheme, type ThemeMode } from '../../store/ThemeContext'
 import { normalizeApiError } from '../../utils/apiError'
 import { ENV } from '../../utils/env'
 
@@ -52,8 +52,12 @@ export function SettingsPage() {
         }
       }
       const hasLocalTheme = (() => {
-        const saved = localStorage.getItem('stocksense_theme_mode')
-        return saved === 'LIGHT' || saved === 'DARK' || saved === 'SYSTEM'
+        try {
+          const saved = localStorage.getItem(THEME_STORAGE_KEY)
+          return saved === 'LIGHT' || saved === 'DARK' || saved === 'SYSTEM'
+        } catch {
+          return false
+        }
       })()
       if (!hasLocalTheme && d.appearance?.theme_mode) {
         setThemeMode(d.appearance.theme_mode)
