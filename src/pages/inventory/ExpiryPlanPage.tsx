@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  Printer,
   RefreshCw,
   Sparkles,
   Tag,
@@ -153,23 +152,21 @@ export function ExpiryPlanPage() {
 
   return (
     <div className="space-y-5">
-      <div className="print:hidden">
-        <PageHeader
-          title="Expiry Offer Plans"
-          subtitle="Clear expiring stock before it loses value"
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <BoldButton variant="secondary" size="sm" onClick={() => void fetchPlans(false)}>
-                <RefreshCw className="h-4 w-4" />
-                <span>Refresh</span>
-              </BoldButton>
-              <BoldButton variant="secondary" size="sm" onClick={() => navigate('/inventory')}>
-                <span>Back to Inventory</span>
-              </BoldButton>
-            </div>
-          }
-        />
-      </div>
+      <PageHeader
+        title="Expiry Offer Plans"
+        subtitle="Clear expiring stock before it loses value"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <BoldButton variant="secondary" size="sm" onClick={() => void fetchPlans(false)}>
+              <RefreshCw className="h-4 w-4" />
+              <span>Refresh</span>
+            </BoldButton>
+            <BoldButton variant="secondary" size="sm" onClick={() => navigate('/inventory')}>
+              <span>Back to Inventory</span>
+            </BoldButton>
+          </div>
+        }
+      />
 
       {loading && !hasLoadedOnce.current ? (
         <div className="space-y-4">
@@ -201,7 +198,7 @@ export function ExpiryPlanPage() {
       ) : (
         <>
           {/* Top summary */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 print:hidden">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <BoldCard tone="yellow">
               <p className="text-xs font-bold uppercase tracking-wider text-[#0B1230]/75">Products Needing Offers</p>
               <p className="mt-1 text-2xl font-extrabold text-[#0B1230]">{items.length}</p>
@@ -227,7 +224,7 @@ export function ExpiryPlanPage() {
 
           {/* Red section for expired items */}
           {expiredItems.length > 0 && (
-            <div className="rounded-2xl border-2 border-[#E5484D] bg-[#E5484D]/10 p-4 dark:bg-[#E5484D]/15 print:hidden">
+            <div className="rounded-2xl border-2 border-[#E5484D] bg-[#E5484D]/10 p-4 dark:bg-[#E5484D]/15">
               <div className="flex items-center gap-2 text-[#E5484D]">
                 <AlertTriangle className="h-5 w-5 shrink-0" />
                 <h2 className="text-base font-extrabold">Expired Products — Remove From Shelf</h2>
@@ -270,7 +267,7 @@ export function ExpiryPlanPage() {
               description="Products expiring within 30 days that are at risk of going unsold will appear here."
             />
           ) : (
-            <div className="space-y-3 print:hidden">
+            <div className="space-y-3">
               <h2 className="text-base font-extrabold text-[var(--ss-ink)]">Recommended Clearance Plans</h2>
               {items.map((item) => {
                 const isExpanded = expandedId === item.product_id
@@ -443,20 +440,12 @@ export function ExpiryPlanPage() {
             </div>
           )}
 
-          {/* Today's offers (printable) */}
+          {/* Today's offers */}
           {items.length > 0 && (
             <BoldCard>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Tag className="h-4 w-4 text-[var(--ss-ink)]" />
-                  <h2 className="text-base font-extrabold text-[var(--ss-ink)]">Today&apos;s Offers</h2>
-                </div>
-                <div className="print:hidden">
-                  <BoldButton variant="secondary" size="sm" onClick={() => window.print()}>
-                    <Printer className="h-4 w-4" />
-                    <span>Print</span>
-                  </BoldButton>
-                </div>
+              <div className="flex items-center gap-2">
+                <Tag className="h-4 w-4 text-[var(--ss-ink)]" />
+                <h2 className="text-base font-extrabold text-[var(--ss-ink)]">Today&apos;s Offers</h2>
               </div>
               <div className="mt-3 divide-y divide-[var(--ss-border)]/30">
                 {items.map((it) => (
@@ -473,7 +462,7 @@ export function ExpiryPlanPage() {
 
           {/* On-track items collapsed list */}
           {onTrackItems.length > 0 && (
-            <div className="rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] p-4 print:hidden">
+            <div className="rounded-2xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] p-4">
               <button
                 type="button"
                 onClick={() => setOnTrackOpen((prev) => !prev)}

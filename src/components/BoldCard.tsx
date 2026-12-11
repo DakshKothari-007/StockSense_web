@@ -53,7 +53,7 @@ export function BoldCard({
 interface StatCardProps {
   label: string
   value: string | number
-  subtitle?: string
+  subtitle?: ReactNode
   icon?: ReactNode
   tone?: BoldCardTone
   onClick?: () => void

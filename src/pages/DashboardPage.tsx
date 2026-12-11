@@ -333,9 +333,12 @@ export function DashboardPage() {
             label="Expiring"
             value={expiringTotal}
             subtitle={
-              expiredLossTotal > 0
-                ? `${expiredCount} exp · ${urgentCount} 10d · ${watchCount} 30d · Expired loss, last 30 days: Rs ${expiredLossTotal}`
-                : `${expiredCount} expired · ${urgentCount} within 10d · ${watchCount} within 30d`
+              <div className="space-y-0.5">
+                <div>{`${expiredCount} expired · ${urgentCount} in 10d · ${watchCount} in 30d`}</div>
+                {expiredLossTotal > 0 && (
+                  <div className="text-[10px] opacity-80">{`Loss in 30d: ₹${expiredLossTotal}`}</div>
+                )}
+              </div>
             }
             icon={<Clock className="h-4 w-4" />}
             tone="yellow"
