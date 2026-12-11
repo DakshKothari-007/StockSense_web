@@ -53,6 +53,7 @@ export function ExpiryPlanPage() {
   const [writeOffTarget, setWriteOffTarget] = useState<ExpiryExpiredItem | null>(null)
   const [writingOff, setWritingOff] = useState(false)
   const [activeOffers, setActiveOffers] = useState<ActiveOfferInfo[]>([])
+  const [sellingPrices, setSellingPrices] = useState<Record<number, number>>({})
   const [startTarget, setStartTarget] = useState<{
     item: ExpiryPlanListItem
     planType: 'gentle' | 'balanced' | 'aggressive'
@@ -71,9 +72,10 @@ export function ExpiryPlanPage() {
     if (!silent) setLoading(true)
     setError('')
     try {
-      const [res, activeRes] = await Promise.all([
+      const [res, activeRes, productsRes] = await Promise.all([
         inventoryService.getExpiryPlans(),
         offersService.listActiveProductOffers().catch(() => null),
+        inventoryService.getProducts({ expiry: 'at_risk', limit: 200 }).catch(() => null),
       ])
       const payload = (res.data ?? {}) as unknown as ExpiryPlanListResponse
       setData({
@@ -86,6 +88,21 @@ export function ExpiryPlanPage() {
       })
       const activeList = (activeRes?.data as { offers?: ActiveOfferInfo[] } | undefined)?.offers
       setActiveOffers(Array.isArray(activeList) ? activeList : [])
+      const rawProducts = (productsRes?.data as { products?: { id?: number | string; raw_price?: number; price?: number | string }[] } | undefined)?.products
+      const priceMap: Record<number, number> = {}
+      if (Array.isArray(rawProducts)) {
+        for (const p of rawProducts) {
+          const pid = Number(p.id)
+          const rp =
+            p.raw_price != null
+              ? Number(p.raw_price)
+              : Number(String(p.price ?? 0).replace(/[₹,]/g, '').trim())
+          if (Number.isFinite(pid) && pid > 0 && Number.isFinite(rp) && rp > 0) {
+            priceMap[pid] = rp
+          }
+        }
+      }
+      setSellingPrices(priceMap)
       hasLoadedOnce.current = true
     } catch (err: unknown) {
       const msg =
@@ -340,7 +357,18 @@ export function ExpiryPlanPage() {
               <h2 className="text-base font-extrabold text-[var(--ss-ink)]">Recommended Clearance Plans</h2>
               {items.map((item) => {
                 const isExpanded = expandedId === item.product_id
-                const activePlanKey = activeTabByProduct[item.product_id] || item.chosen_plan || 'balanced'
+                const gentlePlan = item.plans?.gentle
+                const balancedPlan = item.plans?.balanced
+                const aggressivePlan = item.plans?.aggressive
+                const allPlansIdentical =
+                  Boolean(gentlePlan && balancedPlan && aggressivePlan) &&
+                  gentlePlan?.end_price === balancedPlan?.end_price &&
+                  balancedPlan?.end_price === aggressivePlan?.end_price &&
+                  gentlePlan?.effective_pct === balancedPlan?.effective_pct &&
+                  balancedPlan?.effective_pct === aggressivePlan?.effective_pct
+                const activePlanKey = allPlansIdentical
+                  ? item.chosen_plan || 'balanced'
+                  : activeTabByProduct[item.product_id] || item.chosen_plan || 'balanced'
                 const activePlan = item.plans?.[activePlanKey] ?? item.plans?.[item.chosen_plan]
                 const rows: ExpiryPlanRow[] = activePlan?.rows ?? item.rows ?? []
                 const isAi = item.source === 'ai'
@@ -444,31 +472,42 @@ export function ExpiryPlanPage() {
                           </div>
                         )}
 
-                        {/* Tabs for all 3 plans + Start/Stop controls */}
+                        {/* Tabs for all 3 plans (or single Offer plan when identical) + Start/Stop controls */}
+                        {allPlansIdentical && (
+                          <p className="text-xs font-medium text-[var(--ss-muted)]">
+                            This product has little margin, so all three plans give the same offer.
+                          </p>
+                        )}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            {(['gentle', 'balanced', 'aggressive'] as const).map((pKey) => {
-                              if (!item.plans?.[pKey]) return null
-                              const selected = activePlanKey === pKey
-                              const isChosen = item.chosen_plan === pKey
-                              return (
-                                <button
-                                  key={pKey}
-                                  type="button"
-                                  onClick={() =>
-                                    setActiveTabByProduct((prev) => ({ ...prev, [item.product_id]: pKey }))
-                                  }
-                                  className={`cursor-pointer rounded-xl border-2 border-[var(--ss-border)] px-3 py-1.5 text-xs font-bold capitalize transition-all ${
-                                    selected
-                                      ? 'bg-[#FFC93C] text-[#0B1230] shadow-[2px_2px_0px_var(--ss-shadow)]'
-                                      : 'bg-[var(--ss-card)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40'
-                                  }`}
-                                >
-                                  {pKey}
-                                  {isChosen ? ' (AI recommended)' : ''}
-                                </button>
-                              )
-                            })}
+                            {allPlansIdentical ? (
+                              <span className="rounded-xl border-2 border-[var(--ss-border)] bg-[#FFC93C] px-3 py-1.5 text-xs font-bold text-[#0B1230] shadow-[2px_2px_0px_var(--ss-shadow)]">
+                                Offer plan
+                              </span>
+                            ) : (
+                              (['gentle', 'balanced', 'aggressive'] as const).map((pKey) => {
+                                if (!item.plans?.[pKey]) return null
+                                const selected = activePlanKey === pKey
+                                const isChosen = item.chosen_plan === pKey
+                                return (
+                                  <button
+                                    key={pKey}
+                                    type="button"
+                                    onClick={() =>
+                                      setActiveTabByProduct((prev) => ({ ...prev, [item.product_id]: pKey }))
+                                    }
+                                    className={`cursor-pointer rounded-xl border-2 border-[var(--ss-border)] px-3 py-1.5 text-xs font-bold capitalize transition-all ${
+                                      selected
+                                        ? 'bg-[#FFC93C] text-[#0B1230] shadow-[2px_2px_0px_var(--ss-shadow)]'
+                                        : 'bg-[var(--ss-card)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40'
+                                    }`}
+                                  >
+                                    {pKey}
+                                    {isChosen ? ' (AI recommended)' : ''}
+                                  </button>
+                                )
+                              })
+                            )}
                           </div>
 
                           {item.active_offer ? (
@@ -494,11 +533,19 @@ export function ExpiryPlanPage() {
                               const canStart = activePlan?.can_start !== false
                               const firstRow = rows[0]
                               const lastRow = rows[rows.length - 1]
-                              const fromPrice = Number(
+                              const firstRowPrice = Number(
                                 firstRow?.price ?? firstRow?.offer_price ?? item.today_price ?? 0,
                               )
+                              const firstRowPct = Number(firstRow?.discount_pct ?? item.today_discount_pct ?? 0)
+                              const inferredSellingPrice =
+                                firstRowPct > 0 && firstRowPct < 100
+                                  ? Math.round(firstRowPrice / (1 - firstRowPct / 100))
+                                  : firstRowPrice
+                              const fromPrice = Number(
+                                sellingPrices[item.product_id] ?? inferredSellingPrice,
+                              )
                               const toPrice = Number(
-                                activePlan?.end_price ?? lastRow?.price ?? lastRow?.offer_price ?? fromPrice,
+                                activePlan?.end_price ?? lastRow?.price ?? lastRow?.offer_price ?? firstRowPrice,
                               )
                               const effectivePct = Number(
                                 activePlan?.effective_pct ??
