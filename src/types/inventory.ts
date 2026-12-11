@@ -1,3 +1,17 @@
+export interface ActiveOfferInfo {
+  offer_id: number
+  plan_type: 'gentle' | 'balanced' | 'aggressive' | string
+  pct: number
+  offer_price: number
+  original_price: number
+  ends_on: string
+  product_id?: number
+  name?: string
+  sku?: string
+  units?: number
+  expiry_date?: string | null
+}
+
 export interface InventoryProduct {
   id: string | number
   name: string
@@ -19,6 +33,7 @@ export interface InventoryProduct {
   days_to_expiry?: number | null
   expiry_status?: 'none' | 'ok' | 'watch' | 'urgent' | 'expired' | string
   shelf_life_used_pct?: number | null
+  active_offer?: ActiveOfferInfo | null
   created_at?: string
   updated_at?: string
 }
@@ -64,6 +79,7 @@ export interface ExpiryPlanListItem {
   pair_product_name?: string | null
   margin_note?: string | null
   source: 'ai' | 'rules' | string
+  active_offer?: ActiveOfferInfo | null
 }
 
 export interface ExpiryExpiredItem {

@@ -13,4 +13,22 @@ export const offersService = {
     const { data } = await apiClient.post<ApiResponse>('offers/end.php', { offer_id: offerId })
     return data
   },
+
+  async startProductOffer(productId: number, planType: 'gentle' | 'balanced' | 'aggressive') {
+    const { data } = await apiClient.post<ApiResponse<{ offer?: Record<string, unknown> }>>('offers/start.php', {
+      product_id: productId,
+      plan_type: planType,
+    })
+    return data
+  },
+
+  async stopProductOffer(productId: number) {
+    const { data } = await apiClient.post<ApiResponse>('offers/stop.php', { product_id: productId })
+    return data
+  },
+
+  async listActiveProductOffers() {
+    const { data } = await apiClient.get<ApiResponse<{ count?: number; offers?: Record<string, unknown>[] }>>('offers/active.php')
+    return data
+  },
 }

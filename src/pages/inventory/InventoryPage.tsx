@@ -169,6 +169,11 @@ export function InventoryPage() {
                 daysToExpiry={p.days_to_expiry}
                 onClick={!isStaff ? () => navigate(`/inventory/expiry-plan?product=${p.id}`) : undefined}
               />
+              {p.active_offer && (
+                <span className="rounded-md border border-[var(--ss-border)] bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-[#0B1230]">
+                  Offer {Math.round(p.active_offer.pct)}%
+                </span>
+              )}
             </div>
             <div className="font-mono text-[11px] text-[var(--ss-muted)]">{p.sku}</div>
           </div>

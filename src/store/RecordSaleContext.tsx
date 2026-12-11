@@ -10,6 +10,8 @@ export interface BillCartItem {
   category: string
   iconKey?: string | null
   unitPrice: number
+  originalPrice?: number | null
+  offerDiscountPct?: number | null
   availableStock: number
   quantity: number
   expiryDate?: string | null
@@ -32,6 +34,7 @@ interface RecordSaleContextValue {
   removedOfferIds: number[]
   appliedOffers: AppliedOfferItem[]
   bundleDiscount: number
+  previewSubtotal: number | null
   netTotalAmount: number | null
   addProductToBill: (product: InventoryProduct) => void
   incrementQuantity: (productId: number) => void
@@ -59,12 +62,14 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
   const [removedOfferIds, setRemovedOfferIds] = useState<number[]>([])
   const [appliedOffers, setAppliedOffers] = useState<AppliedOfferItem[]>([])
   const [bundleDiscount, setBundleDiscount] = useState(0)
+  const [previewSubtotal, setPreviewSubtotal] = useState<number | null>(null)
   const [netTotalAmount, setNetTotalAmount] = useState<number | null>(null)
 
   const refreshOfferPreview = useCallback(async (nextItems: BillCartItem[], nextRemoved: number[]) => {
     if (nextItems.length === 0) {
       setAppliedOffers([])
       setBundleDiscount(0)
+      setPreviewSubtotal(null)
       setNetTotalAmount(null)
       return
     }
@@ -75,16 +80,19 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
       })
       const d = res.data as {
         applied_offers?: AppliedOfferItem[]
+        subtotal?: number
         bundle_discount?: number
         total_amount?: number
       }
       setAppliedOffers(d.applied_offers ?? [])
       setBundleDiscount(Number(d.bundle_discount ?? 0))
+      setPreviewSubtotal(d.subtotal != null ? Number(d.subtotal) : null)
       setNetTotalAmount(d.total_amount != null ? Number(d.total_amount) : null)
     } catch {
       // If preview fails, bill normally with no discount
       setAppliedOffers([])
       setBundleDiscount(0)
+      setPreviewSubtotal(null)
       setNetTotalAmount(null)
     }
   }, [])
@@ -93,8 +101,12 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
     (product: InventoryProduct) => {
       const pid = Number(product.id)
       const stock = product.raw_units ?? (Number(product.units) || 0)
-      const unitPrice =
+      const basePrice =
         product.raw_price ?? (Number(String(product.price ?? 0).replace(/[₹,]/g, '').trim()) || 0)
+      const activeOffer = product.active_offer
+      const unitPrice = activeOffer ? Number(activeOffer.offer_price) : basePrice
+      const originalPrice = activeOffer ? Number(activeOffer.original_price) : null
+      const offerDiscountPct = activeOffer ? Number(activeOffer.pct) : null
       if (!pid || stock <= 0) return
 
       setItems((prev) => {
@@ -113,6 +125,8 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
               category: product.category || 'General',
               iconKey: product.icon_key ?? null,
               unitPrice,
+              originalPrice,
+              offerDiscountPct,
               availableStock: stock,
               quantity: 1,
               expiryDate: product.expiry_date ?? null,
@@ -172,6 +186,7 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
     setRemovedOfferIds([])
     setAppliedOffers([])
     setBundleDiscount(0)
+    setPreviewSubtotal(null)
     setNetTotalAmount(null)
     setBillNo(generateBillNo())
   }, [])
@@ -199,6 +214,7 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
         removedOfferIds,
         appliedOffers,
         bundleDiscount,
+        previewSubtotal,
         netTotalAmount,
         addProductToBill,
         incrementQuantity,

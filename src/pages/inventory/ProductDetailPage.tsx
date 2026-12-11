@@ -226,6 +226,11 @@ export function ProductDetailPage() {
             daysToExpiry={product.days_to_expiry}
             onClick={!isStaff ? () => navigate(`/inventory/expiry-plan?product=${product.id}`) : undefined}
           />
+          {product.active_offer && (
+            <span className="rounded-md border border-[var(--ss-border)] bg-emerald-200 px-2 py-0.5 text-[11px] font-bold text-[#0B1230]">
+              Offer {Math.round(product.active_offer.pct)}%
+            </span>
+          )}
           {bundlePartnerName && (
             <button
               type="button"

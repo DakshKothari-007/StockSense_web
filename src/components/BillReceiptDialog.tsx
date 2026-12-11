@@ -36,6 +36,8 @@ export interface ReceiptLineItem {
   icon_key?: string | null
   quantity: number
   unit_price: number
+  original_price?: number | null
+  offer_discount_pct?: number | null
   line_total?: number
 }
 
@@ -151,12 +153,16 @@ function PaperTillReceipt({
         ) : (
           items.map((item, idx) => {
             const lineTotal = item.line_total ?? item.quantity * item.unit_price
+            const hasOffer = item.offer_discount_pct != null && item.original_price != null
             return (
               <div key={idx} className="ss-receipt-row">
                 <div className="break-words">{item.name || item.product_name || 'Item'}</div>
                 <div className="flex justify-between gap-2 pl-3">
                   <span>
                     {item.quantity} x {formatPlainAmount(item.unit_price)}
+                    {hasOffer
+                      ? ` (was ₹${Math.round(Number(item.original_price))}, ${Math.round(Number(item.offer_discount_pct))}% off)`
+                      : ''}
                   </span>
                   <span className="font-bold">{formatPlainAmount(lineTotal)}</span>
                 </div>

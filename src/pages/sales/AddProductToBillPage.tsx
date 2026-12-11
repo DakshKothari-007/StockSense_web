@@ -271,9 +271,26 @@ export function AddProductToBillPage() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate text-sm font-bold">{product.name}</span>
                       <ExpiryBadge expiryStatus={product.expiry_status} daysToExpiry={product.days_to_expiry} />
+                      {product.active_offer && (
+                        <span className="rounded-md border border-[var(--ss-border)] bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-[#0B1230]">
+                          {Math.round(product.active_offer.pct)}% off
+                        </span>
+                      )}
                     </div>
-                    <div className="text-xs text-[var(--ss-muted)]">
-                      {formatINR(price)} · {stock} in stock
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ss-muted)]">
+                      {product.active_offer ? (
+                        <>
+                          <span className="font-bold text-[var(--ss-ink)]">
+                            {formatINR(product.active_offer.offer_price)}
+                          </span>
+                          <span className="line-through opacity-70">
+                            {formatINR(product.active_offer.original_price)}
+                          </span>
+                        </>
+                      ) : (
+                        <span>{formatINR(price)}</span>
+                      )}
+                      <span>· {stock} in stock</span>
                     </div>
                   </div>
                 </div>

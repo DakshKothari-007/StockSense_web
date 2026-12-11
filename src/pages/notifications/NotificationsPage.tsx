@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Bell, CheckCheck, Clock, RefreshCw, ShoppingBag, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, Bell, CheckCheck, Clock, RefreshCw, ShoppingBag, Tag, Trash2, Upload } from 'lucide-react'
 import { BoldButton, BoldCard, BoldChip, EmptyState, PageHeader, SkeletonTable, StatusBadge, useToast } from '../../components'
 import { notificationService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
@@ -18,10 +18,12 @@ interface NotificationItem {
   created_at?: string
 }
 
-const TYPES = ['all', 'low_stock', 'expiry', 'slow_moving', 'sales', 'import']
+const TYPES = ['all', 'low_stock', 'expiry', 'offer', 'slow_moving', 'sales', 'import']
 
 function getNotificationIcon(type: string) {
   switch (type) {
+    case 'offer':
+      return <Tag className="h-4 w-4 shrink-0 text-[#059669] dark:text-[#34D399]" />
     case 'expiry':
       return <Clock className="h-4 w-4 shrink-0 text-[#B45309] dark:text-[#FBBF24]" />
     case 'low_stock':
@@ -78,7 +80,9 @@ export function NotificationsPage() {
         setItems((prev) => prev.map((n) => (n.key === item.key ? { ...n, is_read: true } : n)))
         window.dispatchEvent(new Event('stocksense:notifications-updated'))
       }
-      if (item.type === 'expiry') {
+      if (item.type === 'offer') {
+        navigate(isStaff ? '/inventory' : '/inventory/expiry-plan')
+      } else if (item.type === 'expiry') {
         navigate(isStaff ? '/inventory?expiry=at_risk' : '/inventory/expiry-plan')
       } else if (item.type === 'low_stock' && item.product_id) {
         navigate(`/inventory/${item.product_id}`)

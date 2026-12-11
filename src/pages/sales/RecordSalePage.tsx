@@ -27,6 +27,7 @@ export function RecordSalePage() {
     removedOfferIds,
     appliedOffers,
     bundleDiscount,
+    previewSubtotal,
     netTotalAmount,
     addProductToBill,
     incrementQuantity,
@@ -114,7 +115,7 @@ export function RecordSalePage() {
     void handleBarcodeLookup(searchText, false)
   }
 
-  const subtotal = items.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0)
+  const subtotal = previewSubtotal ?? items.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0)
   const displayTotal = netTotalAmount ?? Math.max(0, subtotal - bundleDiscount)
   const totalUnits = items.reduce((acc, i) => acc + i.quantity, 0)
 
@@ -299,9 +300,22 @@ export function RecordSalePage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-sm font-bold">{item.name}</span>
                         <ExpiryBadge expiryStatus={item.expiryStatus} daysToExpiry={item.daysToExpiry} />
+                        {item.offerDiscountPct != null && (
+                          <span className="rounded-md border border-[var(--ss-border)] bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-[#0B1230]">
+                            {Math.round(item.offerDiscountPct)}% off
+                          </span>
+                        )}
                       </div>
-                      <div className="truncate text-xs text-[var(--ss-muted)]">
-                        {formatINR(item.unitPrice)} · {item.availableStock} in stock
+                      <div className="flex flex-wrap items-center gap-1.5 truncate text-xs text-[var(--ss-muted)]">
+                        {item.originalPrice != null && item.offerDiscountPct != null ? (
+                          <>
+                            <span className="font-bold text-[var(--ss-ink)]">{formatINR(item.unitPrice)}</span>
+                            <span className="line-through opacity-70">{formatINR(item.originalPrice)}</span>
+                          </>
+                        ) : (
+                          <span>{formatINR(item.unitPrice)}</span>
+                        )}
+                        <span>· {item.availableStock} in stock</span>
                       </div>
                     </div>
                   </div>

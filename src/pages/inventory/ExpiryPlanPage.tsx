@@ -5,15 +5,18 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Play,
   RefreshCw,
   Sparkles,
+  Square,
   Tag,
 } from 'lucide-react'
 import { BoldButton, BoldCard, BoldDialog, EmptyState, PageHeader, SkeletonCard, useToast } from '../../components'
-import { inventoryService } from '../../services'
+import { inventoryService, offersService } from '../../services'
 import { useDataRefresh } from '../../store/DataRefreshContext'
 import { normalizeApiError } from '../../utils/apiError'
 import type {
+  ActiveOfferInfo,
   ExpiryExpiredItem,
   ExpiryOnTrackItem,
   ExpiryPlanListItem,
@@ -49,6 +52,16 @@ export function ExpiryPlanPage() {
   const [onTrackOpen, setOnTrackOpen] = useState(false)
   const [writeOffTarget, setWriteOffTarget] = useState<ExpiryExpiredItem | null>(null)
   const [writingOff, setWritingOff] = useState(false)
+  const [activeOffers, setActiveOffers] = useState<ActiveOfferInfo[]>([])
+  const [startTarget, setStartTarget] = useState<{
+    item: ExpiryPlanListItem
+    planType: 'gentle' | 'balanced' | 'aggressive'
+    fromPrice: number
+    toPrice: number
+    days: number
+  } | null>(null)
+  const [stopTarget, setStopTarget] = useState<{ productId: number; name: string } | null>(null)
+  const [offerBusy, setOfferBusy] = useState(false)
 
   const rowRefs = useRef<Record<number, HTMLDivElement | null>>({})
   const hasLoadedOnce = useRef(false)
@@ -57,7 +70,10 @@ export function ExpiryPlanPage() {
     if (!silent) setLoading(true)
     setError('')
     try {
-      const res = await inventoryService.getExpiryPlans()
+      const [res, activeRes] = await Promise.all([
+        inventoryService.getExpiryPlans(),
+        offersService.listActiveProductOffers().catch(() => null),
+      ])
       const payload = (res.data ?? {}) as unknown as ExpiryPlanListResponse
       setData({
         count: Number(payload.count ?? 0),
@@ -67,6 +83,8 @@ export function ExpiryPlanPage() {
         expired_loss_total: Number(payload.expired_loss_total ?? 0),
         source: payload.source,
       })
+      const activeList = (activeRes?.data as { offers?: ActiveOfferInfo[] } | undefined)?.offers
+      setActiveOffers(Array.isArray(activeList) ? activeList : [])
       hasLoadedOnce.current = true
     } catch (err: unknown) {
       const msg =
@@ -140,6 +158,56 @@ export function ExpiryPlanPage() {
       })
     } finally {
       setWritingOff(false)
+    }
+  }
+
+  const handleStartOffer = async () => {
+    if (!startTarget || offerBusy) return
+    setOfferBusy(true)
+    try {
+      await offersService.startProductOffer(startTarget.item.product_id, startTarget.planType)
+      showToast({
+        type: 'success',
+        title: 'Offer started',
+        message: `${startTarget.planType} plan is now active for ${startTarget.item.name}.`,
+      })
+      setStartTarget(null)
+      markStale()
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
+      await fetchPlans(true)
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Could not start offer',
+        message: normalizeApiError(err, 'Unable to start offer plan.').message,
+      })
+    } finally {
+      setOfferBusy(false)
+    }
+  }
+
+  const handleStopOffer = async () => {
+    if (!stopTarget || offerBusy) return
+    setOfferBusy(true)
+    try {
+      await offersService.stopProductOffer(stopTarget.productId)
+      showToast({
+        type: 'info',
+        title: 'Offer stopped',
+        message: `Stopped active offer for ${stopTarget.name}.`,
+      })
+      setStopTarget(null)
+      markStale()
+      window.dispatchEvent(new Event('stocksense:notifications-updated'))
+      await fetchPlans(true)
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'Could not stop offer',
+        message: normalizeApiError(err, 'Unable to stop offer plan.').message,
+      })
+    } finally {
+      setOfferBusy(false)
     }
   }
 
@@ -325,14 +393,22 @@ export function ExpiryPlanPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 pl-7 sm:pl-0">
-                        <div className="rounded-xl border border-[var(--ss-border)] bg-[#D9F99D] px-3 py-1.5 text-right">
-                          <p className="text-[10px] font-bold uppercase text-[#0B1230]/75">
-                            {item.chosen_plan} · Today
-                          </p>
-                          <p className="text-sm font-extrabold text-[#0B1230]">
-                            {wholePct(item.today_discount_pct)} off · {wholeRs(item.today_price)}
-                          </p>
-                        </div>
+                        {item.active_offer ? (
+                          <div className="rounded-xl border-2 border-[var(--ss-border)] bg-emerald-200 px-3 py-1.5 text-right text-[#0B1230] dark:bg-emerald-300">
+                            <p className="text-[11px] font-extrabold">
+                              Running · {wholePct(item.active_offer.pct)} off today · {wholeRs(item.active_offer.offer_price)}
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-[var(--ss-border)] bg-[#D9F99D] px-3 py-1.5 text-right">
+                            <p className="text-[10px] font-bold uppercase text-[#0B1230]/75">
+                              {item.chosen_plan} · Today
+                            </p>
+                            <p className="text-sm font-extrabold text-[#0B1230]">
+                              {wholePct(item.today_discount_pct)} off · {wholeRs(item.today_price)}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </button>
 
@@ -367,30 +443,78 @@ export function ExpiryPlanPage() {
                           </div>
                         )}
 
-                        {/* Tabs for all 3 plans */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          {(['gentle', 'balanced', 'aggressive'] as const).map((pKey) => {
-                            if (!item.plans?.[pKey]) return null
-                            const selected = activePlanKey === pKey
-                            const isChosen = item.chosen_plan === pKey
-                            return (
-                              <button
-                                key={pKey}
-                                type="button"
-                                onClick={() =>
-                                  setActiveTabByProduct((prev) => ({ ...prev, [item.product_id]: pKey }))
-                                }
-                                className={`cursor-pointer rounded-xl border-2 border-[var(--ss-border)] px-3 py-1.5 text-xs font-bold capitalize transition-all ${
-                                  selected
-                                    ? 'bg-[#FFC93C] text-[#0B1230] shadow-[2px_2px_0px_var(--ss-shadow)]'
-                                    : 'bg-[var(--ss-card)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40'
-                                }`}
-                              >
-                                {pKey}
-                                {isChosen ? ' (Recommended)' : ''}
-                              </button>
-                            )
-                          })}
+                        {/* Tabs for all 3 plans + Start/Stop controls */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {(['gentle', 'balanced', 'aggressive'] as const).map((pKey) => {
+                              if (!item.plans?.[pKey]) return null
+                              const selected = activePlanKey === pKey
+                              const isChosen = item.chosen_plan === pKey
+                              return (
+                                <button
+                                  key={pKey}
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveTabByProduct((prev) => ({ ...prev, [item.product_id]: pKey }))
+                                  }
+                                  className={`cursor-pointer rounded-xl border-2 border-[var(--ss-border)] px-3 py-1.5 text-xs font-bold capitalize transition-all ${
+                                    selected
+                                      ? 'bg-[#FFC93C] text-[#0B1230] shadow-[2px_2px_0px_var(--ss-shadow)]'
+                                      : 'bg-[var(--ss-card)] text-[var(--ss-ink)] hover:bg-[var(--ss-pale-blue)]/40'
+                                  }`}
+                                >
+                                  {pKey}
+                                  {isChosen ? ' (AI recommended)' : ''}
+                                </button>
+                              )
+                            })}
+                          </div>
+
+                          {item.active_offer ? (
+                            <BoldButton
+                              variant="danger"
+                              size="sm"
+                              leftIcon={<Square className="h-3.5 w-3.5" />}
+                              onClick={() => setStopTarget({ productId: item.product_id, name: item.name })}
+                            >
+                              Stop offer
+                            </BoldButton>
+                          ) : (
+                            (() => {
+                              const planKey = (
+                                ['gentle', 'balanced', 'aggressive'].includes(activePlanKey)
+                                  ? activePlanKey
+                                  : 'balanced'
+                              ) as 'gentle' | 'balanced' | 'aggressive'
+                              const firstRow = rows[0]
+                              const lastRow = rows[rows.length - 1]
+                              const fromPrice = Number(
+                                firstRow?.price ?? firstRow?.offer_price ?? item.today_price ?? 0,
+                              )
+                              const toPrice = Number(
+                                lastRow?.price ?? lastRow?.offer_price ?? fromPrice,
+                              )
+                              const days = item.days_left > 0 ? item.days_left : 1
+                              return (
+                                <BoldButton
+                                  variant="primary"
+                                  size="sm"
+                                  leftIcon={<Play className="h-3.5 w-3.5" />}
+                                  onClick={() =>
+                                    setStartTarget({
+                                      item,
+                                      planType: planKey,
+                                      fromPrice,
+                                      toPrice,
+                                      days,
+                                    })
+                                  }
+                                >
+                                  Start this plan
+                                </BoldButton>
+                              )
+                            })()
+                          )}
                         </div>
 
                         {/* Day-by-day schedule */}
@@ -440,25 +564,50 @@ export function ExpiryPlanPage() {
             </div>
           )}
 
-          {/* Today's offers */}
-          {items.length > 0 && (
-            <BoldCard>
-              <div className="flex items-center gap-2">
-                <Tag className="h-4 w-4 text-[var(--ss-ink)]" />
-                <h2 className="text-base font-extrabold text-[var(--ss-ink)]">Today&apos;s Offers</h2>
-              </div>
+          {/* Today's offers (running offers only) */}
+          <BoldCard>
+            <div className="flex items-center gap-2">
+              <Tag className="h-4 w-4 text-[var(--ss-ink)]" />
+              <h2 className="text-base font-extrabold text-[var(--ss-ink)]">Today&apos;s Offers</h2>
+            </div>
+            {activeOffers.length === 0 ? (
+              <p className="mt-2 text-sm font-medium text-[var(--ss-ink-soft)]">
+                No offers running. Start a plan to see today&apos;s offers here.
+              </p>
+            ) : (
               <div className="mt-3 divide-y divide-[var(--ss-border)]/30">
-                {items.map((it) => (
-                  <div key={`offer-${it.product_id}`} className="flex items-center justify-between py-2 text-sm">
-                    <span className="font-bold text-[var(--ss-ink)]">{it.name}</span>
-                    <span className="font-extrabold text-[var(--ss-ink)]">
-                      {wholeRs(it.today_price)} ({wholePct(it.today_discount_pct)} off)
-                    </span>
+                {activeOffers.map((ao) => (
+                  <div key={`offer-${ao.offer_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-[var(--ss-ink)]">{ao.name || `Product #${ao.product_id}`}</span>
+                      <span className="rounded-lg border border-[var(--ss-border)] bg-emerald-200 px-2 py-0.5 text-[10px] font-bold uppercase text-[#0B1230]">
+                        {ao.plan_type}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-extrabold text-[var(--ss-ink)]">
+                        {wholeRs(ao.offer_price)} ({wholePct(ao.pct)} off)
+                      </span>
+                      {ao.product_id && (
+                        <BoldButton
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            setStopTarget({
+                              productId: Number(ao.product_id),
+                              name: ao.name || `Product #${ao.product_id}`,
+                            })
+                          }
+                        >
+                          Stop
+                        </BoldButton>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
-            </BoldCard>
-          )}
+            )}
+          </BoldCard>
 
           {/* On-track items collapsed list */}
           {onTrackItems.length > 0 && (
@@ -512,6 +661,72 @@ export function ExpiryPlanPage() {
               onClick={() => void handleWriteOff()}
             >
               Remove
+            </BoldButton>
+          </>
+        }
+      />
+
+      <BoldDialog
+        open={Boolean(startTarget)}
+        onClose={() => {
+          if (!offerBusy) setStartTarget(null)
+        }}
+        title="Start offer plan?"
+        description={
+          startTarget
+            ? `Start ${startTarget.planType} plan for ${startTarget.item.name}? Prices drop from ${wholeRs(startTarget.fromPrice)} to ${wholeRs(startTarget.toPrice)} over ${startTarget.days} ${startTarget.days === 1 ? 'day' : 'days'}. Billing will apply the offer automatically.`
+            : undefined
+        }
+        footer={
+          <>
+            <BoldButton
+              variant="secondary"
+              size="sm"
+              disabled={offerBusy}
+              onClick={() => setStartTarget(null)}
+            >
+              Cancel
+            </BoldButton>
+            <BoldButton
+              variant="primary"
+              size="sm"
+              loading={offerBusy}
+              onClick={() => void handleStartOffer()}
+            >
+              Start plan
+            </BoldButton>
+          </>
+        }
+      />
+
+      <BoldDialog
+        open={Boolean(stopTarget)}
+        onClose={() => {
+          if (!offerBusy) setStopTarget(null)
+        }}
+        title="Stop active offer?"
+        description={
+          stopTarget
+            ? `Stop the running offer for ${stopTarget.name}? Billing will immediately revert to the regular selling price.`
+            : undefined
+        }
+        footer={
+          <>
+            <BoldButton
+              variant="secondary"
+              size="sm"
+              disabled={offerBusy}
+              onClick={() => setStopTarget(null)}
+            >
+              Cancel
+            </BoldButton>
+            <BoldButton
+              variant="danger"
+              size="sm"
+              loading={offerBusy}
+              onClick={() => void handleStopOffer()}
+            >
+              Stop offer
             </BoldButton>
           </>
         }
