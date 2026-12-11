@@ -53,6 +53,10 @@ export interface ExpiryPlanOption {
   key?: string
   label?: string
   peak_discount_pct?: number
+  end_price?: number | null
+  effective_pct?: number
+  can_start?: boolean
+  no_offer_reason?: string | null
   rows: ExpiryPlanRow[]
 }
 
@@ -79,6 +83,7 @@ export interface ExpiryPlanListItem {
   pair_product_name?: string | null
   margin_note?: string | null
   source: 'ai' | 'rules' | string
+  offer_possible?: boolean
   active_offer?: ActiveOfferInfo | null
 }
 

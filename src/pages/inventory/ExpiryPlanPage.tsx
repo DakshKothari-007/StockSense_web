@@ -58,6 +58,7 @@ export function ExpiryPlanPage() {
     planType: 'gentle' | 'balanced' | 'aggressive'
     fromPrice: number
     toPrice: number
+    effectivePct: number
     days: number
   } | null>(null)
   const [stopTarget, setStopTarget] = useState<{ productId: number; name: string } | null>(null)
@@ -479,6 +480,10 @@ export function ExpiryPlanPage() {
                             >
                               Stop offer
                             </BoldButton>
+                          ) : item.offer_possible === false ? (
+                            <span className="text-xs font-semibold text-[var(--ss-muted)]">
+                              No margin for an offer on this product
+                            </span>
                           ) : (
                             (() => {
                               const planKey = (
@@ -486,32 +491,46 @@ export function ExpiryPlanPage() {
                                   ? activePlanKey
                                   : 'balanced'
                               ) as 'gentle' | 'balanced' | 'aggressive'
+                              const canStart = activePlan?.can_start !== false
                               const firstRow = rows[0]
                               const lastRow = rows[rows.length - 1]
                               const fromPrice = Number(
                                 firstRow?.price ?? firstRow?.offer_price ?? item.today_price ?? 0,
                               )
                               const toPrice = Number(
-                                lastRow?.price ?? lastRow?.offer_price ?? fromPrice,
+                                activePlan?.end_price ?? lastRow?.price ?? lastRow?.offer_price ?? fromPrice,
+                              )
+                              const effectivePct = Number(
+                                activePlan?.effective_pct ??
+                                  (fromPrice > 0 ? Math.round(((fromPrice - toPrice) / fromPrice) * 100) : 0),
                               )
                               const days = item.days_left > 0 ? item.days_left : 1
                               return (
-                                <BoldButton
-                                  variant="primary"
-                                  size="sm"
-                                  leftIcon={<Play className="h-3.5 w-3.5" />}
-                                  onClick={() =>
-                                    setStartTarget({
-                                      item,
-                                      planType: planKey,
-                                      fromPrice,
-                                      toPrice,
-                                      days,
-                                    })
-                                  }
-                                >
-                                  Start this plan
-                                </BoldButton>
+                                <div className="flex flex-col items-end gap-1">
+                                  <BoldButton
+                                    variant="primary"
+                                    size="sm"
+                                    disabled={!canStart}
+                                    leftIcon={<Play className="h-3.5 w-3.5" />}
+                                    onClick={() =>
+                                      setStartTarget({
+                                        item,
+                                        planType: planKey,
+                                        fromPrice,
+                                        toPrice,
+                                        effectivePct,
+                                        days,
+                                      })
+                                    }
+                                  >
+                                    Start this plan
+                                  </BoldButton>
+                                  {!canStart && activePlan?.no_offer_reason && (
+                                    <span className="text-[11px] font-medium text-[var(--ss-muted)]">
+                                      {activePlan.no_offer_reason}
+                                    </span>
+                                  )}
+                                </div>
                               )
                             })()
                           )}
@@ -674,7 +693,7 @@ export function ExpiryPlanPage() {
         title="Start offer plan?"
         description={
           startTarget
-            ? `Start ${startTarget.planType} plan for ${startTarget.item.name}? Prices drop from ${wholeRs(startTarget.fromPrice)} to ${wholeRs(startTarget.toPrice)} over ${startTarget.days} ${startTarget.days === 1 ? 'day' : 'days'}. Billing will apply the offer automatically.`
+            ? `Start ${startTarget.planType} plan for ${startTarget.item.name}? Prices drop from ${wholeRs(startTarget.fromPrice)} to ${wholeRs(startTarget.toPrice)} (about ${wholePct(startTarget.effectivePct)} off) over ${startTarget.days} ${startTarget.days === 1 ? 'day' : 'days'}. Billing will apply the offer automatically.`
             : undefined
         }
         footer={
