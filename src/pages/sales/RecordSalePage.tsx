@@ -391,7 +391,64 @@ export function RecordSalePage() {
             </div>
           )}
 
+          <div className="max-h-[40vh] space-y-2 overflow-y-auto border-b border-[var(--ss-border)]/20 pb-3 pr-1">
+            {items.length === 0 ? (
+              <p className="text-xs text-[var(--ss-muted)]">No items yet</p>
+            ) : (
+              items.map((item) => {
+                const hasOffer =
+                  item.originalPrice != null &&
+                  item.originalPrice > item.unitPrice &&
+                  item.offerDiscountPct != null &&
+                  item.offerDiscountPct > 0;
+                return (
+                  <div
+                    key={item.productId}
+                    className="flex items-start justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-medium text-[var(--ss-text)]">
+                        {item.name} × {item.quantity}
+                      </p>
+                      {hasOffer && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-[var(--ss-muted)] line-through">
+                            {formatINR(item.originalPrice!)}
+                          </span>
+                          <span className="rounded-md border border-[var(--ss-border)] bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-[#0B1230]">
+                            {Math.round(item.offerDiscountPct!)}% off
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-bold text-[var(--ss-text)]">
+                      {formatINR(item.quantity * item.unitPrice)}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
           <div className="space-y-1.5 text-sm">
+            {(() => {
+              const offerSavings = items.reduce(
+                (acc, i) =>
+                  i.originalPrice != null &&
+                  i.originalPrice > i.unitPrice &&
+                  i.offerDiscountPct != null &&
+                  i.offerDiscountPct > 0
+                    ? acc + (i.originalPrice - i.unitPrice) * i.quantity
+                    : acc,
+                0
+              );
+              return offerSavings > 0 ? (
+                <div className="flex justify-between font-bold text-[#059669] dark:text-[#34D399]">
+                  <span>Offer savings</span>
+                  <span>−{formatINR(offerSavings)}</span>
+                </div>
+              ) : null;
+            })()}
             <div className="flex justify-between text-[var(--ss-muted)]">
               <span>Items / Units</span>
               <span>
