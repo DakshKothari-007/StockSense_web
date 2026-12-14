@@ -1,15 +1,26 @@
 export interface ActiveOfferInfo {
   offer_id: number
+  batch_id?: number | null
   plan_type: 'gentle' | 'balanced' | 'aggressive' | string
   pct: number
   offer_price: number
   original_price: number
   ends_on: string
+  applies_to_units?: number | null
+  batch_units?: number | null
+  batch_expiry_date?: string | null
   product_id?: number
   name?: string
   sku?: string
   units?: number
   expiry_date?: string | null
+}
+
+export interface PriceBreakdownEntry {
+  qty: number
+  unit_price: number
+  original_price?: number | null
+  offer_discount_pct?: number | null
 }
 
 export interface InventoryProduct {

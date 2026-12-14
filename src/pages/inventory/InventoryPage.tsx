@@ -172,6 +172,7 @@ export function InventoryPage() {
               {p.active_offer && (
                 <span className="rounded-md border border-[var(--ss-border)] bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-[#0B1230]">
                   Offer {Math.round(p.active_offer.pct)}%
+                  {p.active_offer.applies_to_units != null ? ` · ${p.active_offer.applies_to_units} units` : ''}
                 </span>
               )}
             </div>

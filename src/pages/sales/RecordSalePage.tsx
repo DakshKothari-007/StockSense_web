@@ -317,6 +317,17 @@ export function RecordSalePage() {
                         )}
                         <span>· {item.availableStock} in stock</span>
                       </div>
+                      {item.priceBreakdown && item.priceBreakdown.length > 1 && (
+                        <div className="mt-0.5 text-[11px] font-semibold text-[var(--ss-muted)]">
+                          {item.priceBreakdown
+                            .map((b) =>
+                              b.offer_discount_pct != null
+                                ? `${b.qty} × ${formatINR(b.unit_price)} (${Math.round(b.offer_discount_pct)}% off)`
+                                : `${b.qty} × ${formatINR(b.unit_price)}`
+                            )
+                            .join(' · ')}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -422,7 +433,7 @@ export function RecordSalePage() {
                       )}
                     </div>
                     <span className="shrink-0 font-bold text-[var(--ss-text)]">
-                      {formatINR(item.quantity * item.unitPrice)}
+                      {formatINR(item.previewLineTotal ?? item.quantity * item.unitPrice)}
                     </span>
                   </div>
                 );
@@ -432,16 +443,26 @@ export function RecordSalePage() {
 
           <div className="space-y-1.5 text-sm">
             {(() => {
-              const offerSavings = items.reduce(
-                (acc, i) =>
-                  i.originalPrice != null &&
+              const offerSavings = items.reduce((acc, i) => {
+                if (i.priceBreakdown && i.priceBreakdown.length > 0) {
+                  return (
+                    acc +
+                    i.priceBreakdown.reduce(
+                      (s, b) =>
+                        b.original_price != null && b.original_price > b.unit_price
+                          ? s + (b.original_price - b.unit_price) * b.qty
+                          : s,
+                      0
+                    )
+                  )
+                }
+                return i.originalPrice != null &&
                   i.originalPrice > i.unitPrice &&
                   i.offerDiscountPct != null &&
                   i.offerDiscountPct > 0
-                    ? acc + (i.originalPrice - i.unitPrice) * i.quantity
-                    : acc,
-                0
-              );
+                  ? acc + (i.originalPrice - i.unitPrice) * i.quantity
+                  : acc
+              }, 0);
               return offerSavings > 0 ? (
                 <div className="flex justify-between font-bold text-[#059669] dark:text-[#34D399]">
                   <span>Offer savings</span>

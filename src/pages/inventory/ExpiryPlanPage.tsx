@@ -422,7 +422,14 @@ export function ExpiryPlanPage() {
                         {item.active_offer ? (
                           <div className="rounded-xl border-2 border-[var(--ss-border)] bg-emerald-200 px-3 py-1.5 text-right text-[#0B1230] dark:bg-emerald-300">
                             <p className="text-[11px] font-extrabold">
-                              Running · {wholePct(item.active_offer.pct)} off today · {wholeRs(item.active_offer.offer_price)}
+                              Running · {wholePct(item.active_offer.pct)} off today ·{' '}
+                              {item.active_offer.applies_to_units ?? item.batch_units ?? item.units} units
+                              {item.active_offer.batch_expiry_date
+                                ? ` (exp ${new Date(`${item.active_offer.batch_expiry_date}T00:00:00`).toLocaleDateString('en-GB', {
+                                    day: 'numeric',
+                                    month: 'short',
+                                  })})`
+                                : ''}
                             </p>
                           </div>
                         ) : (
@@ -649,7 +656,8 @@ export function ExpiryPlanPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="font-extrabold text-[var(--ss-ink)]">
-                        {wholeRs(ao.offer_price)} ({wholePct(ao.pct)} off)
+                        {wholeRs(ao.offer_price)} ({wholePct(ao.pct)} off
+                        {(ao.applies_to_units ?? ao.units) != null ? ` on ${ao.applies_to_units ?? ao.units} units` : ''})
                       </span>
                       {ao.product_id && (
                         <BoldButton
@@ -737,7 +745,12 @@ export function ExpiryPlanPage() {
         title="Start offer plan?"
         description={
           startTarget
-            ? `Start ${startTarget.planType} plan for ${startTarget.item.name}? Prices drop from ${wholeRs(startTarget.fromPrice)} to ${wholeRs(startTarget.toPrice)} (about ${wholePct(startTarget.effectivePct)} off) over ${startTarget.days} ${startTarget.days === 1 ? 'day' : 'days'}. Billing will apply the offer automatically.`
+            ? `This offer applies only to the ${startTarget.item.batch_units ?? startTarget.item.units} units expiring ${new Date(
+                Date.now() + Number(startTarget.item.days_left ?? 0) * 86400000
+              ).toLocaleDateString('en-GB', {
+                day: 'numeric',
+                month: 'short',
+              })}. Other stock stays at the normal price. Billing applies it automatically.`
             : undefined
         }
         footer={

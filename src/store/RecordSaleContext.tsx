@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { salesService } from '../services'
-import type { InventoryProduct } from '../types/inventory'
+import type { InventoryProduct, PriceBreakdownEntry } from '../types/inventory'
 import { useAuth } from './AuthContext'
 
 export interface BillCartItem {
@@ -12,6 +12,9 @@ export interface BillCartItem {
   unitPrice: number
   originalPrice?: number | null
   offerDiscountPct?: number | null
+  appliesToUnits?: number | null
+  priceBreakdown?: PriceBreakdownEntry[]
+  previewLineTotal?: number | null
   availableStock: number
   quantity: number
   expiryDate?: string | null
@@ -83,11 +86,30 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
         subtotal?: number
         bundle_discount?: number
         total_amount?: number
+        items?: {
+          product_id: number
+          line_total?: number
+          price_breakdown?: PriceBreakdownEntry[]
+        }[]
       }
       setAppliedOffers(d.applied_offers ?? [])
       setBundleDiscount(Number(d.bundle_discount ?? 0))
       setPreviewSubtotal(d.subtotal != null ? Number(d.subtotal) : null)
       setNetTotalAmount(d.total_amount != null ? Number(d.total_amount) : null)
+      if (Array.isArray(d.items)) {
+        const byPid = new Map(d.items.map((pi) => [Number(pi.product_id), pi]))
+        setItems((prev) =>
+          prev.map((ci) => {
+            const matched = byPid.get(ci.productId)
+            if (!matched) return ci
+            return {
+              ...ci,
+              priceBreakdown: matched.price_breakdown,
+              previewLineTotal: matched.line_total != null ? Number(matched.line_total) : null,
+            }
+          }),
+        )
+      }
     } catch {
       // If preview fails, bill normally with no discount
       setAppliedOffers([])
@@ -127,6 +149,7 @@ export function RecordSaleProvider({ children }: { children: ReactNode }) {
               unitPrice,
               originalPrice,
               offerDiscountPct,
+              appliesToUnits: activeOffer?.applies_to_units ?? activeOffer?.batch_units ?? null,
               availableStock: stock,
               quantity: 1,
               expiryDate: product.expiry_date ?? null,

@@ -273,7 +273,9 @@ export function AddProductToBillPage() {
                       <ExpiryBadge expiryStatus={product.expiry_status} daysToExpiry={product.days_to_expiry} />
                       {product.active_offer && (
                         <span className="rounded-md border border-[var(--ss-border)] bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-[#0B1230]">
-                          {Math.round(product.active_offer.pct)}% off
+                          {product.active_offer.applies_to_units != null
+                            ? `${Math.round(product.active_offer.pct)}% off on first ${product.active_offer.applies_to_units} units`
+                            : `${Math.round(product.active_offer.pct)}% off`}
                         </span>
                       )}
                     </div>

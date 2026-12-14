@@ -30,6 +30,7 @@ function formatReceiptDate(raw?: string): string {
 }
 
 export interface ReceiptLineItem {
+  product_id?: number
   name?: string
   product_name?: string
   category?: string
@@ -177,7 +178,9 @@ function PaperTillReceipt({
       {/* Counts & Totals */}
       <div className="space-y-1">
         <div className="ss-receipt-row flex justify-between gap-2">
-          <span>Items: {items.length}</span>
+          <span>
+            Items: {items.length > 0 ? new Set(items.map((i) => i.product_id ?? i.name ?? '')).size : 0}
+          </span>
           <span>Qty: {totalQty}</span>
         </div>
         <div className="ss-receipt-row flex justify-between gap-2">
