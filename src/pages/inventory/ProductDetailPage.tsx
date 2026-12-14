@@ -6,7 +6,7 @@ import { ProductAvatar } from '../../components/ProductAvatar'
 import { inventoryService, offersService, salesService } from '../../services'
 import { useAuth } from '../../store/AuthContext'
 import { useDataRefresh } from '../../store/DataRefreshContext'
-import type { ProductDetailData, ProductHistoryPoint } from '../../types/inventory'
+import type { ProductBatch, ProductDetailData, ProductHistoryPoint } from '../../types/inventory'
 import { normalizeApiError } from '../../utils/apiError'
 import { formatINR } from '../../utils/formatters'
 
@@ -27,6 +27,12 @@ export function ProductDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const [writeOffDialogOpen, setWriteOffDialogOpen] = useState(false)
   const [writingOff, setWritingOff] = useState(false)
+  const [editBatch, setEditBatch] = useState<ProductBatch | null>(null)
+  const [batchExpiry, setBatchExpiry] = useState('')
+  const [batchMfg, setBatchMfg] = useState('')
+  const [batchUnits, setBatchUnits] = useState('')
+  const [batchError, setBatchError] = useState<string | null>(null)
+  const [savingBatch, setSavingBatch] = useState(false)
 
   const loadDetail = useCallback(async (quiet?: unknown) => {
     if (!id) return
@@ -316,6 +322,63 @@ export function ProductDetailPage() {
         </BoldCard>
       )}
 
+      {(() => {
+        const batches = product.batches ?? []
+        const totalUnitsVal = product.total_units ?? units
+        const sumBatchUnits = batches.reduce((s, b) => s + Number(b.units || 0), 0)
+        const undatedUnits = Math.max(0, totalUnitsVal - sumBatchUnits)
+        if (batches.length === 0 && undatedUnits === 0) return null
+        return (
+          <BoldCard>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Batches</div>
+              <div className="text-xs font-semibold text-[var(--ss-muted)]">Total: {totalUnitsVal} units</div>
+            </div>
+            <div className="space-y-2">
+              {batches.map((b) => (
+                <div
+                  key={b.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ss-border)] bg-[var(--ss-bg)] px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-[var(--ss-ink)]">{b.units} units</span>
+                      <span className="text-xs font-semibold text-[var(--ss-ink)]">
+                        Exp: {b.expiry_date || '—'}
+                      </span>
+                      <ExpiryBadge expiryStatus={b.expiry_status} daysToExpiry={b.days_left} />
+                    </div>
+                    {b.mfg_date && (
+                      <div className="text-[11px] text-[var(--ss-muted)]">Mfg: {b.mfg_date}</div>
+                    )}
+                  </div>
+                  {!isStaff && (
+                    <BoldButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setEditBatch(b)
+                        setBatchExpiry(b.expiry_date || '')
+                        setBatchMfg(b.mfg_date || '')
+                        setBatchUnits(String(b.units))
+                        setBatchError(null)
+                      }}
+                    >
+                      Edit
+                    </BoldButton>
+                  )}
+                </div>
+              ))}
+              {undatedUnits > 0 && (
+                <div className="rounded-xl border border-dashed border-[var(--ss-border)]/50 px-3 py-2 text-xs font-semibold text-[var(--ss-muted)]">
+                  No expiry date: {undatedUnits} units
+                </div>
+              )}
+            </div>
+          </BoldCard>
+        )
+      })()}
+
       {!isStaff && (
         <BoldCard className="space-y-4">
           <h3 className="text-base font-bold">7-Day Sales History</h3>
@@ -381,6 +444,105 @@ export function ProductDetailPage() {
           </>
         }
       />
+      <BoldDialog
+        open={Boolean(editBatch)}
+        onClose={() => !savingBatch && setEditBatch(null)}
+        title="Edit batch"
+        footer={
+          <>
+            <BoldButton
+              variant="secondary"
+              size="sm"
+              disabled={savingBatch}
+              onClick={() => setEditBatch(null)}
+            >
+              Cancel
+            </BoldButton>
+            <BoldButton
+              variant="primary"
+              size="sm"
+              loading={savingBatch}
+              onClick={async () => {
+                if (!editBatch) return
+                const exp = batchExpiry.trim()
+                const mfg = batchMfg.trim()
+                const parsedUnits = Number(batchUnits)
+                if (!exp) {
+                  setBatchError('Expiry date is required.')
+                  return
+                }
+                if (mfg && exp < mfg) {
+                  setBatchError('Expiry date cannot be before manufacturing date.')
+                  return
+                }
+                if (!Number.isInteger(parsedUnits) || parsedUnits < 0) {
+                  setBatchError('Units must be a whole number (0 or more).')
+                  return
+                }
+                setSavingBatch(true)
+                setBatchError(null)
+                try {
+                  await inventoryService.batchUpdate({
+                    batch_id: editBatch.id,
+                    expiry_date: exp,
+                    mfg_date: mfg || null,
+                    units: parsedUnits,
+                  })
+                  showToast({ type: 'success', title: 'Batch updated' })
+                  setEditBatch(null)
+                  markStale()
+                  await loadDetail(true)
+                } catch (err) {
+                  const msg = normalizeApiError(err, 'Failed to update batch.').message
+                  setBatchError(msg)
+                  showToast({ type: 'error', title: 'Update failed', message: msg })
+                } finally {
+                  setSavingBatch(false)
+                }
+              }}
+            >
+              Save
+            </BoldButton>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          {batchError && (
+            <div className="rounded-xl border border-[#E5484D] bg-[#E5484D]/10 px-3 py-2 text-xs font-semibold text-[#E5484D]">
+              {batchError}
+            </div>
+          )}
+          <label className="block space-y-1">
+            <span className="text-xs font-bold uppercase text-[var(--ss-ink)]">Expiry date</span>
+            <input
+              type="date"
+              value={batchExpiry}
+              onChange={(e) => setBatchExpiry(e.target.value)}
+              className="w-full rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-sm font-semibold text-[var(--ss-ink)] focus:outline-none focus:ring-2 focus:ring-[#3D52A0]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-bold uppercase text-[var(--ss-ink)]">Manufacturing date (optional)</span>
+            <input
+              type="date"
+              value={batchMfg}
+              onChange={(e) => setBatchMfg(e.target.value)}
+              className="w-full rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-sm font-semibold text-[var(--ss-ink)] focus:outline-none focus:ring-2 focus:ring-[#3D52A0]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-bold uppercase text-[var(--ss-ink)]">Units</span>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={batchUnits}
+              onChange={(e) => setBatchUnits(e.target.value)}
+              className="w-full rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-sm font-semibold text-[var(--ss-ink)] focus:outline-none focus:ring-2 focus:ring-[#3D52A0]"
+            />
+          </label>
+        </div>
+      </BoldDialog>
     </div>
   )
 }

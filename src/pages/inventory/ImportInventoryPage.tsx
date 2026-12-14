@@ -218,7 +218,7 @@ export function ImportInventoryPage() {
               <p className="text-xs text-[var(--ss-muted)]">
                 Upload CSV, XLSX, or XLS (max 5MB) to add or update products. Optional columns:{' '}
                 <span className="font-semibold">Manufacturing Date</span> and{' '}
-                <span className="font-semibold">Expiry Date</span> (YYYY-MM-DD, DD/MM/YYYY, or Excel dates).
+                <span className="font-semibold">Expiry Date</span> (YYYY-MM-DD, DD/MM/YYYY, or Excel dates). In ADD mode, a date adds a new batch.
               </p>
             </div>
             <StatusBadge label={`Step ${step} of 4`} tone="info" />

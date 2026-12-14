@@ -150,24 +150,16 @@ export function ExpiryPlanPage() {
     try {
       const res = await inventoryService.writeOffExpired(writeOffTarget.product_id)
       const unitsRemoved = Math.round(Number(res.data?.units_removed ?? writeOffTarget.units ?? 0))
-      const loss = Math.round(Number(res.data?.loss ?? writeOffTarget.loss_at_cost ?? 0))
+      const loss = Math.round(Number(res.data?.cost_value ?? res.data?.loss ?? writeOffTarget.loss_at_cost ?? 0))
       showToast({
         type: 'success',
-        title: `${unitsRemoved} units removed, loss Rs ${loss}`,
+        title: `${unitsRemoved} expired units removed (₹${loss})`,
         message: writeOffTarget.name,
       })
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              expired_items: prev.expired_items.filter((x) => x.product_id !== writeOffTarget.product_id),
-              expired_loss_total: Math.round(Number(prev.expired_loss_total ?? 0)) + loss,
-            }
-          : prev,
-      )
       setWriteOffTarget(null)
       markStale()
       window.dispatchEvent(new Event('stocksense:notifications-updated'))
+      await fetchPlans(true)
     } catch (err) {
       showToast({
         type: 'error',
@@ -336,7 +328,7 @@ export function ExpiryPlanPage() {
                         variant="danger"
                         onClick={() => setWriteOffTarget(ex)}
                       >
-                        Remove expired stock
+                        Remove {ex.units} expired units
                       </BoldButton>
                     </div>
                   </div>
@@ -415,7 +407,12 @@ export function ExpiryPlanPage() {
                             </span>
                           </div>
                           <p className="mt-1 text-xs font-semibold text-[var(--ss-ink-soft)]">
-                            {item.units} units · At risk: {item.at_risk_units} · Value at risk:{' '}
+                            {item.batch_units ?? item.units} units expire{' '}
+                            {new Date(Date.now() + Number(item.days_left ?? 0) * 86400000).toLocaleDateString('en-GB', {
+                              day: 'numeric',
+                              month: 'short',
+                            })}{' '}
+                            ({item.total_units ?? item.units} in stock) · At risk: {item.at_risk_units} · Value at risk:{' '}
                             {wholeRs(item.value_at_risk)}
                           </p>
                         </div>
@@ -707,7 +704,7 @@ export function ExpiryPlanPage() {
         title="Remove expired stock?"
         description={
           writeOffTarget
-            ? `Remove ${writeOffTarget.units} units of ${writeOffTarget.name}? Loss at cost: Rs ${Math.round(Number(writeOffTarget.loss_at_cost ?? 0))}. This cannot be undone.`
+            ? `Remove ${writeOffTarget.units} expired units (₹${Math.round(Number(writeOffTarget.loss_at_cost ?? 0))})? Fresh stock stays.`
             : undefined
         }
         footer={

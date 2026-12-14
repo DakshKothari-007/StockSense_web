@@ -76,8 +76,39 @@ export const inventoryService = {
 
   async writeOffExpired(productId: number) {
     const { data } = await apiClient.post<
-      ApiResponse<{ product_id: number; units_removed: number; loss: number; new_status: string }>
+      ApiResponse<{
+        product_id: number
+        units_removed: number
+        loss: number
+        cost_value?: number
+        batches_removed?: number
+        new_status: string
+      }>
     >('inventory/write_off_expired.php', { product_id: productId })
+    return data
+  },
+
+  async batchUpdate(payload: {
+    batch_id: number
+    expiry_date?: string
+    mfg_date?: string | null
+    units?: number
+  }) {
+    const { data } = await apiClient.post<
+      ApiResponse<{
+        merged: boolean
+        total_units: number
+        batch: {
+          id: number
+          product_id: number
+          units: number
+          mfg_date?: string | null
+          expiry_date?: string | null
+          expiry_status?: string
+          days_left?: number | null
+        }
+      }>
+    >('inventory/batch_update.php', payload)
     return data
   },
 }

@@ -338,7 +338,7 @@ export function ProductFormPage() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold uppercase tracking-wider text-[var(--ss-ink)]">
-                  Expiry date (optional)
+                  {isEdit ? 'Nearest batch expiry' : 'Expiry date (optional)'}
                 </label>
                 {expiryDate && (
                   <button
@@ -358,6 +358,11 @@ export function ProductFormPage() {
               />
             </div>
           </div>
+          <p className="-mt-2 text-xs text-[var(--ss-muted)]">
+            {isEdit
+              ? 'If you add units, these dates apply to the added units. If units stay the same, they correct the nearest batch.'
+              : 'Dates apply to the opening stock (one batch).'}
+          </p>
 
           <div className="rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-bg)] p-3 shadow-[3px_3px_0px_var(--ss-shadow)]">
             <div className="flex items-center gap-3">

@@ -24,6 +24,8 @@ export interface InventoryProduct {
   raw_cost_price?: number
   units: string | number
   raw_units?: number
+  total_units?: number
+  batch_units?: number | null
   min_stock_threshold?: number
   status?: string | null
   iconType?: number
@@ -64,6 +66,8 @@ export interface ExpiryPlanListItem {
   product_id: number
   name: string
   units: number
+  total_units?: number
+  batch_units?: number
   days_left: number
   expiry_status: string
   at_risk_units: number
@@ -113,7 +117,17 @@ export interface ExpiryPlanListResponse {
   source?: string
 }
 
+export interface ProductBatch {
+  id: number
+  units: number
+  mfg_date?: string | null
+  expiry_date?: string | null
+  expiry_status?: 'none' | 'ok' | 'watch' | 'urgent' | 'expired' | string
+  days_left?: number | null
+}
+
 export interface ProductDetailData extends InventoryProduct {
+  batches?: ProductBatch[]
   sold_last_30_days?: number
   daily_sales_rate?: number
   stock_cover_days?: number | null

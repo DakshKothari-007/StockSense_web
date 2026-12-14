@@ -176,6 +176,18 @@ export function InventoryPage() {
               )}
             </div>
             <div className="font-mono text-[11px] text-[var(--ss-muted)]">{p.sku}</div>
+            {p.batch_units != null &&
+              p.total_units != null &&
+              p.batch_units < p.total_units &&
+              p.expiry_date && (
+                <div className="text-[11px] text-[var(--ss-muted)]">
+                  {p.batch_units} of {p.total_units} units expire{' '}
+                  {new Date(`${p.expiry_date}T00:00:00`).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                  })}
+                </div>
+              )}
           </div>
         </div>
       ),

@@ -251,7 +251,7 @@ export function OrderDetailPage() {
                       />
                     </label>
                     <label className="flex flex-col gap-1 text-[11px] font-semibold text-[var(--ss-muted)]">
-                      <span>Expiry date (optional)</span>
+                      <span>Expiry date of this batch (optional)</span>
                       <input
                         type="date"
                         value={dates.expiry_date}
@@ -265,6 +265,9 @@ export function OrderDetailPage() {
                       />
                     </label>
                     </div>
+                    <p className="text-[11px] text-[var(--ss-muted)]">
+                      Adds a new batch. Leave empty if this stock has no expiry date.
+                    </p>
                   </div>
                 )}
               </div>
