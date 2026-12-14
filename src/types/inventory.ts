@@ -25,6 +25,8 @@ export interface InventoryProduct {
   units: string | number
   raw_units?: number
   total_units?: number
+  usable_units?: number
+  expired_units?: number
   batch_units?: number | null
   min_stock_threshold?: number
   status?: string | null

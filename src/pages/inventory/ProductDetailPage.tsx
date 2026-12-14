@@ -247,10 +247,18 @@ export function ProductDetailPage() {
               <span>In bundle offer with {bundlePartnerName}</span>
             </button>
           )}
-          <StatusBadge
-            label={units <= 0 ? 'Out of stock' : units <= minThreshold ? 'Low stock' : 'In stock'}
-            tone={units <= 0 ? 'out_of_stock' : units <= minThreshold ? 'low_stock' : 'in_stock'}
-          />
+          {(() => {
+            const usableUnits = product.usable_units ?? units
+            const backendStatus = (product.status || '').toLowerCase()
+            const isOut = backendStatus.includes('out of stock') || usableUnits <= 0
+            const isLow = !isOut && (backendStatus.includes('low stock') || (minThreshold > 0 && usableUnits <= minThreshold))
+            return (
+              <StatusBadge
+                label={isOut ? 'Out of stock' : isLow ? 'Low stock' : 'In stock'}
+                tone={isOut ? 'out_of_stock' : isLow ? 'low_stock' : 'in_stock'}
+              />
+            )
+          })()}
         </div>
       </BoldCard>
 
@@ -258,6 +266,11 @@ export function ProductDetailPage() {
         <BoldCard>
           <div className="text-xs font-bold uppercase text-[var(--ss-muted)]">Current Stock</div>
           <div className="mt-2 text-2xl font-bold">{units} units</div>
+          {(product.expired_units ?? 0) > 0 && (
+            <div className="text-xs font-semibold text-[var(--ss-muted)]">
+              {product.usable_units ?? units} usable · {product.expired_units} expired
+            </div>
+          )}
           <div className="text-xs text-[var(--ss-muted)]">Min threshold: {minThreshold}</div>
         </BoldCard>
         <BoldCard>

@@ -46,6 +46,7 @@ interface ReorderItem {
   suggested_units?: number
   on_order_units?: number
   priority: 'high' | 'medium' | 'low' | string
+  reason?: string
   cost_price?: number
 }
 
@@ -411,6 +412,9 @@ export function ReorderPage() {
                       Stock: {item.current_stock} · On order: {item.on_order_units ?? 0} · Cost:{' '}
                       {formatINR(getReorderCost(item))}
                     </div>
+                    {item.reason && (
+                      <div className="text-xs text-[var(--ss-muted)]">{item.reason}</div>
+                    )}
                   </div>
                 </div>
 

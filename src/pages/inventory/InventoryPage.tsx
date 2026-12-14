@@ -176,6 +176,13 @@ export function InventoryPage() {
               )}
             </div>
             <div className="font-mono text-[11px] text-[var(--ss-muted)]">{p.sku}</div>
+            {(p.expired_units ?? 0) > 0 && (
+              <div className="text-[11px] text-[var(--ss-muted)]">
+                {(p.usable_units ?? extractUnits(p)) <= 0
+                  ? `All ${extractUnits(p)} units expired`
+                  : `${p.usable_units ?? extractUnits(p)} usable · ${p.expired_units} expired`}
+              </div>
+            )}
             {p.batch_units != null &&
               p.total_units != null &&
               p.batch_units < p.total_units &&
@@ -211,13 +218,17 @@ export function InventoryPage() {
       align: 'center',
       render: (p) => {
         const units = extractUnits(p)
+        const usableUnits = p.usable_units ?? units
         const min = p.min_stock_threshold ?? 10
+        const backendStatus = (p.status || '').toLowerCase()
+        const isOut = backendStatus.includes('out of stock') || usableUnits <= 0
+        const isLow = !isOut && (backendStatus.includes('low stock') || (min > 0 && usableUnits <= min))
         const showRemoveBtn = !isStaff && p.expiry_status === 'expired' && units > 0
         return (
           <div className="flex flex-col items-center gap-1">
-            {units <= 0 ? (
+            {isOut ? (
               <StatusBadge label="Out of stock" tone="out_of_stock" />
-            ) : units <= min ? (
+            ) : isLow ? (
               <StatusBadge label="Low stock" tone="low_stock" />
             ) : (
               <StatusBadge label="In stock" tone="in_stock" />
