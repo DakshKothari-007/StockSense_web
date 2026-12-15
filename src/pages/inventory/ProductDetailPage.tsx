@@ -33,6 +33,12 @@ export function ProductDetailPage() {
   const [batchUnits, setBatchUnits] = useState('')
   const [batchError, setBatchError] = useState<string | null>(null)
   const [savingBatch, setSavingBatch] = useState(false)
+  const [assignDateOpen, setAssignDateOpen] = useState(false)
+  const [assignExpiry, setAssignExpiry] = useState('')
+  const [assignMfg, setAssignMfg] = useState('')
+  const [assignUnits, setAssignUnits] = useState('')
+  const [assignError, setAssignError] = useState<string | null>(null)
+  const [assigningDate, setAssigningDate] = useState(false)
 
   const loadDetail = useCallback(async (quiet?: unknown) => {
     if (!id) return
@@ -340,7 +346,7 @@ export function ProductDetailPage() {
         const batches = product.batches ?? []
         const totalUnitsVal = product.total_units ?? units
         const sumBatchUnits = batches.reduce((s, b) => s + Number(b.units || 0), 0)
-        const undatedUnits = Math.max(0, totalUnitsVal - sumBatchUnits)
+        const undatedUnits = product.undated_units ?? Math.max(0, totalUnitsVal - sumBatchUnits)
         if (batches.length === 0 && undatedUnits === 0) return null
         return (
           <BoldCard>
@@ -384,8 +390,25 @@ export function ProductDetailPage() {
                 </div>
               ))}
               {undatedUnits > 0 && (
-                <div className="rounded-xl border border-dashed border-[var(--ss-border)]/50 px-3 py-2 text-xs font-semibold text-[var(--ss-muted)]">
-                  No expiry date: {undatedUnits} units
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--ss-border)]/50 px-3 py-2">
+                  <span className="text-xs font-semibold text-[var(--ss-muted)]">
+                    No expiry date: {undatedUnits} units
+                  </span>
+                  {!isStaff && (
+                    <BoldButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setAssignExpiry('')
+                        setAssignMfg('')
+                        setAssignUnits(String(undatedUnits))
+                        setAssignError(null)
+                        setAssignDateOpen(true)
+                      }}
+                    >
+                      Set date
+                    </BoldButton>
+                  )}
                 </div>
               )}
             </div>
@@ -556,6 +579,130 @@ export function ProductDetailPage() {
             />
           </label>
         </div>
+      </BoldDialog>
+
+      <BoldDialog
+        open={assignDateOpen}
+        onClose={() => !assigningDate && setAssignDateOpen(false)}
+        title="Set expiry date"
+        description={product ? `${product.name} · Assign an expiry date to undated stock.` : undefined}
+        footer={
+          <>
+            <BoldButton
+              variant="secondary"
+              size="sm"
+              disabled={assigningDate}
+              onClick={() => setAssignDateOpen(false)}
+            >
+              Cancel
+            </BoldButton>
+            <BoldButton
+              variant="primary"
+              size="sm"
+              loading={assigningDate}
+              onClick={async () => {
+                if (!product) return
+                const batches = product.batches ?? []
+                const totalUnitsVal = product.total_units ?? units
+                const sumBatchUnits = batches.reduce((s, b) => s + Number(b.units || 0), 0)
+                const maxUndated = product.undated_units ?? Math.max(0, totalUnitsVal - sumBatchUnits)
+                const exp = assignExpiry.trim()
+                const mfg = assignMfg.trim()
+                const parsedUnits = Number(assignUnits)
+                if (!exp) {
+                  setAssignError('Expiry date is required.')
+                  return
+                }
+                if (mfg && exp < mfg) {
+                  setAssignError('Expiry date cannot be before manufacturing date.')
+                  return
+                }
+                if (!Number.isInteger(parsedUnits) || parsedUnits < 1 || parsedUnits > maxUndated) {
+                  setAssignError(`Units must be a whole number between 1 and ${maxUndated}.`)
+                  return
+                }
+                setAssigningDate(true)
+                setAssignError(null)
+                try {
+                  await inventoryService.batchAssignDate({
+                    product_id: Number(product.id),
+                    expiry_date: exp,
+                    mfg_date: mfg || null,
+                    units: parsedUnits,
+                  })
+                  showToast({ type: 'success', title: 'Expiry date assigned' })
+                  setAssignDateOpen(false)
+                  markStale()
+                  await loadDetail(true)
+                } catch (err) {
+                  const msg = normalizeApiError(err, 'Failed to assign expiry date.').message
+                  setAssignError(msg)
+                  showToast({ type: 'error', title: 'Set date failed', message: msg })
+                } finally {
+                  setAssigningDate(false)
+                }
+              }}
+            >
+              Save
+            </BoldButton>
+          </>
+        }
+      >
+        {(() => {
+          const batches = product?.batches ?? []
+          const totalUnitsVal = product?.total_units ?? units
+          const sumBatchUnits = batches.reduce((s, b) => s + Number(b.units || 0), 0)
+          const maxUndated = product?.undated_units ?? Math.max(0, totalUnitsVal - sumBatchUnits)
+          const now = new Date()
+          const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+          const isPast = Boolean(assignExpiry && assignExpiry < todayYmd)
+          return (
+            <div className="space-y-3">
+              {assignError && (
+                <div className="rounded-xl border border-[#E5484D] bg-[#E5484D]/10 px-3 py-2 text-xs font-semibold text-[#E5484D]">
+                  {assignError}
+                </div>
+              )}
+              {isPast && (
+                <div className="rounded-xl border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  This date is in the past. These units will count as expired.
+                </div>
+              )}
+              <label className="block space-y-1">
+                <span className="text-xs font-bold uppercase text-[var(--ss-ink)]">Expiry date</span>
+                <input
+                  type="date"
+                  value={assignExpiry}
+                  onChange={(e) => setAssignExpiry(e.target.value)}
+                  className="w-full rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-sm font-semibold text-[var(--ss-ink)] focus:outline-none focus:ring-2 focus:ring-[#3D52A0]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-bold uppercase text-[var(--ss-ink)]">Manufacturing date (optional)</span>
+                <input
+                  type="date"
+                  value={assignMfg}
+                  onChange={(e) => setAssignMfg(e.target.value)}
+                  className="w-full rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-sm font-semibold text-[var(--ss-ink)] focus:outline-none focus:ring-2 focus:ring-[#3D52A0]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-bold uppercase text-[var(--ss-ink)]">
+                  Units (max {maxUndated})
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={maxUndated}
+                  step={1}
+                  value={assignUnits}
+                  onChange={(e) => setAssignUnits(e.target.value)}
+                  className="w-full rounded-xl border-2 border-[var(--ss-border)] bg-[var(--ss-card)] px-3 py-2 text-sm font-semibold text-[var(--ss-ink)] focus:outline-none focus:ring-2 focus:ring-[#3D52A0]"
+                />
+              </label>
+            </div>
+          )
+        })()}
       </BoldDialog>
     </div>
   )

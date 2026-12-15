@@ -140,6 +140,7 @@ export interface ProductBatch {
 }
 
 export interface ProductDetailData extends InventoryProduct {
+  undated_units?: number
   batches?: ProductBatch[]
   sold_last_30_days?: number
   daily_sales_rate?: number

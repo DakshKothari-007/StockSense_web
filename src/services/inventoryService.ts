@@ -1,5 +1,6 @@
 import { apiClient } from './api'
 import type { ApiResponse } from '../types'
+import type { ProductBatch } from '../types/inventory'
 
 export interface GetProductsParams {
   search?: string
@@ -109,6 +110,25 @@ export const inventoryService = {
         }
       }>
     >('inventory/batch_update.php', payload)
+    return data
+  },
+  async batchAssignDate(payload: {
+    product_id: number
+    expiry_date: string
+    mfg_date?: string | null
+    units?: number
+  }) {
+    const { data } = await apiClient.post<
+      ApiResponse<{
+        product_id: number
+        assigned_units: number
+        total_units: number
+        usable_units: number
+        expired_units: number
+        undated_units: number
+        batches: ProductBatch[]
+      }>
+    >('inventory/batch_assign_date.php', payload)
     return data
   },
 }
