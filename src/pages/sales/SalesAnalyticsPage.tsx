@@ -89,6 +89,7 @@ export function SalesAnalyticsPage() {
   const { showToast } = useToast()
   const { dataVersion, markStale } = useDataRefresh()
   const hasLoadedRef = useRef(false)
+  const chartScrollRef = useRef<HTMLDivElement | null>(null)
 
   const period = resolveRangeParam(searchParams.get('range'))
   const [summary, setSummary] = useState<SalesSummaryData | null>(null)
@@ -170,14 +171,61 @@ export function SalesAnalyticsPage() {
     { key: 'total', header: 'Total', align: 'right', render: (b) => formatINR(b.total_amount) },
   ]
 
-  const chartPoints = (summary?.daily_sales_points ?? []).map((pt) => ({
+  const rawPoints = (summary?.daily_sales_points ?? []).map((pt) => ({
     ...pt,
     resolvedAmount: Number(pt.sales_amount ?? pt.amount ?? 0),
   }))
+
+  // Trim leading empty days, but never start later than 30 days before the end
+  const firstNonZeroIdx = rawPoints.findIndex((p) => p.resolvedAmount > 0)
+  const maxStartIdx = Math.max(0, rawPoints.length - 30)
+  const trimStartIdx =
+    rawPoints.length > 30
+      ? firstNonZeroIdx === -1
+        ? maxStartIdx
+        : Math.min(firstNonZeroIdx, maxStartIdx)
+      : 0
+  const trimmedPoints = rawPoints.slice(trimStartIdx)
+
+  // Group by week when period > 31 days (e.g. 90 Days); keep <= 31 days daily
+  const isWeeklyGrouped = trimmedPoints.length > 31
+  const chartPoints: Array<DailySalesPoint & { resolvedAmount: number; rangeLabel?: string }> = isWeeklyGrouped
+    ? (() => {
+        const grouped: Array<DailySalesPoint & { resolvedAmount: number; rangeLabel?: string }> = []
+        for (let i = 0; i < trimmedPoints.length; i += 7) {
+          const chunk = trimmedPoints.slice(i, i + 7)
+          const first = chunk[0]
+          const last = chunk[chunk.length - 1]
+          const sumAmt = chunk.reduce((s, p) => s + p.resolvedAmount, 0)
+          const sumBills = chunk.reduce((s, p) => s + Number(p.bills_count ?? 0), 0)
+          grouped.push({
+            date: first.date === last.date ? first.date : `${first.date} to ${last.date}`,
+            day_label: first.day_label,
+            sales_amount: sumAmt,
+            bills_count: sumBills,
+            is_current_day: chunk.some((p) => p.is_current_day),
+            resolvedAmount: sumAmt,
+            rangeLabel:
+              first.day_label === last.day_label
+                ? first.day_label
+                : `${first.day_label} – ${last.day_label}`,
+          })
+        }
+        return grouped
+      })()
+    : trimmedPoints
+
   const maxAmount = Math.max(...chartPoints.map((p) => p.resolvedAmount), 0)
   const chartTotal = chartPoints.reduce((sum, p) => sum + p.resolvedAmount, 0)
   const activePoint = hoveredPoint ?? pinnedPoint
   const labelStep = chartPoints.length > 45 ? 10 : chartPoints.length > 16 ? 5 : chartPoints.length > 10 ? 2 : 1
+
+  useEffect(() => {
+    const el = chartScrollRef.current
+    if (el) {
+      el.scrollLeft = el.scrollWidth
+    }
+  }, [period, summary, chartPoints.length])
 
   return (
     <div className="space-y-6">
@@ -241,10 +289,10 @@ export function SalesAnalyticsPage() {
               <BoldCard className="space-y-4 lg:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-bold">Daily Sales Trend</h3>
+                    <h3 className="text-base font-bold">{isWeeklyGrouped ? 'Weekly Sales Trend' : 'Daily Sales Trend'}</h3>
                     <p className="text-xs text-[var(--ss-muted)]">
                       {activePoint
-                        ? `${activePoint.day_label} (${activePoint.date}): ${formatINR(Number(activePoint.sales_amount ?? activePoint.amount ?? 0))} · ${activePoint.bills_count} ${pluralize(activePoint.bills_count, 'bill')}`
+                        ? `${(activePoint as { rangeLabel?: string }).rangeLabel ?? `${activePoint.day_label} (${activePoint.date})`}: ${formatINR(Number(activePoint.sales_amount ?? activePoint.amount ?? 0))} · ${activePoint.bills_count} ${pluralize(activePoint.bills_count, 'bill')}`
                         : `Period total: ${formatINR(chartTotal, false)} · Hover or tap a bar`}
                     </p>
                   </div>
@@ -256,7 +304,7 @@ export function SalesAnalyticsPage() {
                       : 'No daily sales data in this period.'}
                   </p>
                 ) : (
-                  <div className="overflow-x-auto pb-1">
+                  <div ref={chartScrollRef} className="overflow-x-auto pb-1">
                     <div
                       className={`flex h-48 items-end gap-1 pt-2 ${
                         chartPoints.length <= 2 ? 'justify-center gap-4' : ''
@@ -281,7 +329,7 @@ export function SalesAnalyticsPage() {
                             onClick={() =>
                               setPinnedPoint((prev) => (prev?.date === pt.date ? null : pt))
                             }
-                            title={`${pt.day_label}: ${formatINR(amt)} (${pt.bills_count} bills)`}
+                            title={`${pt.rangeLabel ?? pt.day_label}: ${formatINR(amt)} (${pt.bills_count} bills)`}
                             className={`group flex flex-col items-center gap-1 focus:outline-none ${
                               chartPoints.length <= 2 ? 'w-20' : 'min-w-0 flex-1'
                             }`}
